@@ -16,6 +16,7 @@ export function artCss(sources) {
   // Conversation viewports also have a "frame" role: only the shell owns art.
   const sidebar = role('sidebarCol'), frame = `${role('frame')}:has(> ${sidebar})`;
   const canvas = `${role('centerCol')},${role('rightbarCol')}`;
+  const fullscreenOpen = ':has([data-sidebar-right-panel="fullscreen"][data-sidebar-right-open]:not([aria-hidden="true"]))';
   const newIcon = `button${role('newSession')} ${role('newSessionContent')}`;
   const send = `button${role('primary')}:is([aria-label^="发送"],[aria-label^="Send"])`;
   // The composer's primary button doubles as the stop button while a turn runs:
@@ -33,7 +34,17 @@ export function artCss(sources) {
   const steer = `button${role('primary')}${steerLabel}`;
   const steerGhost = `button${steerLabel}:not(${role('primary')})`;
   const hello = role('fishHitbox');
-  const sticker = index => `background-image:url("${individualUrls[index]}");background-size:contain;background-repeat:no-repeat;background-position:center;pointer-events:none`;
+  // A deleted slot carries no URL: emit no image instead of url("undefined"),
+  // which would otherwise paint a broken-image icon over the button.
+  const sticker = index => {
+    const url = individualUrls[index];
+    if (!url) return 'background-image:none';
+    return `background-image:url("${url}");background-size:contain;background-repeat:no-repeat;background-position:center;pointer-events:none`;
+  };
+  // A deleted slot must fall back to the host's own appearance: skip every rule
+  // that hides the native icon, resizes the button or paints a pseudo-element,
+  // so the button looks exactly like it does without this theme.
+  const present = index => Boolean(individualUrls[index]);
   return `
 body[data-dct-art="dark"]{background-color:#15283B;--dct-scene:linear-gradient(90deg,rgba(21,40,59,.65),rgba(21,40,59,.61)),url("${wallpaperUrl}");--dct-glass:rgba(21,40,59,.20)}
 body[data-dct-art="light"]{background-color:#FAF8F2;--dct-scene:linear-gradient(90deg,rgba(250,248,242,.80),rgba(250,248,242,.76)),url("${wallpaperUrl}");--dct-glass:rgba(250,248,242,.32)}
@@ -45,6 +56,25 @@ body[data-dct-art] ${sidebar}::before{content:"";position:absolute;inset:0;z-ind
 body[data-dct-art] ${sidebar} ${role('root')}{background:transparent}
 body[data-dct-art] ${frame}::before{background:var(--dct-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px)}
 body[data-dct-art] ${role('rightbarCol')}{background:var(--dct-glass);backdrop-filter:blur(8px)}
+/* 0.3 fullscreen right panel overlays the whole frame from inside the right
+   column. Art mode's right-column backdrop-filter (above) makes that column a
+   stacking context, so the panel's dock layer 40 is trapped below the centre
+   column's composer (9) and conversation chrome. While fullscreen is open:
+   raise the right column itself above the frame, hide the sidebar and centre
+   column so no app chrome leaks through, and frost the panel against the
+   still-painted full-window wallpaper (blur the scene, not the app beneath).
+   The host delays the frame's data-rightbar-fullscreen marker until the panel's
+   slide-in transform transition has finished, so gating on that marker showed
+   the solid content entering over the app first and switched to the frosted
+   backdrop only afterwards. Gate on the panel's own live open marker instead:
+   the sidebar/centre column leave and the wallpaper frost appears at once,
+   while the docked content animates in over that ready backdrop. The closed
+   panel stays mounted with aria-hidden (and without open), so closing the
+   sidebar still restores the main UI immediately. */
+ body[data-dct-art] ${frame}${fullscreenOpen} > :is(${sidebar},${role('centerCol')}){visibility:hidden}
+ body[data-dct-art] ${frame}${fullscreenOpen} ${role('rightbarCol')}:has([data-sidebar-right-panel="fullscreen"]){z-index:1000;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}
+ body[data-dct-art] ${frame}${fullscreenOpen} [data-sidebar-right-panel="fullscreen"]{background:var(--dct-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:40}
+ body[data-dct-art] ${frame}${fullscreenOpen} [data-sidebar-right-panel="fullscreen"] [data-dockkit-host="dock"]{background:transparent}
 body[data-dct-art="dark"]{--dct-input-glass:rgba(16,34,50,.92)}
 body[data-dct-art="light"]{--dct-input-glass:rgba(250,248,242,.95)}
 /* The send box keeps no backdrop-filter here. A large blur stacked on the
@@ -69,39 +99,54 @@ body[data-dct-personal] ${role('composerStack')}${role('composerHero')}{width:38
 body[data-dct-personal] ${role('composerHero')} ${role('card')}:has(${role('input')}){width:100%;max-width:none;box-sizing:border-box}
 body[data-dct-personal] ${role('composerHero')} ${role('input')}{min-height:clamp(52px,10cqw,160px)}
 body[data-dct-personal] ${role('composerHero')} ${role('root')}:has(> ${role('stack')}){width:100%;box-sizing:border-box;padding:0}
-body[data-dct-stickers] ${newIcon}{gap:8px;justify-content:flex-start;width:100%}
+${present(0) ? `body[data-dct-stickers] ${newIcon}{gap:8px;justify-content:flex-start;width:100%}
 body[data-dct-stickers] ${newIcon}::before{content:"";width:36px;height:36px;flex:none;${sticker(0)};background-size:150%;background-position:50% 35%;border-radius:50%;background-color:var(--dsw-specific-menu);box-shadow:0 0 0 1px var(--dsw-alias-border-l2)}
-body[data-dct-stickers] ${newIcon}>svg{display:none}
-body[data-dct-stickers] ${send}{position:relative;width:88px;height:46px;border-radius:12px}
+body[data-dct-stickers] ${newIcon}>svg{display:none}` : ''}
+${present(5) ? `body[data-dct-stickers] ${send}{position:relative;width:88px;height:46px;border-radius:12px}
 body[data-dct-stickers] ${send}>svg{visibility:hidden}
 body[data-dct-stickers] ${send}::before{content:"";position:absolute;left:3px;top:3px;width:40px;height:40px;${sticker(5)};background-size:145%;background-position:55% 75%;border-radius:50%;background-color:var(--dsw-specific-menu)}
 body[data-dct-stickers] ${send}::after{content:"发送";position:absolute;right:8px;top:50%;transform:translateY(-50%);font:500 13px/20px sans-serif;color:var(--dsw-alias-label-primary);pointer-events:none}
-body[data-dct-stickers] ${send}:disabled{opacity:.72}
+body[data-dct-stickers] ${send}:disabled{opacity:.72}` : ''}
+/* The sticker is gone but the send button still belongs to this theme: keep it
+   on the accent fill instead of whatever the host paints on its own. */
+${!present(5) ? `body[data-dct-theme] ${send}{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted);border-color:transparent}
+body[data-dct-theme] ${send} svg{color:var(--dsw-alias-label-primary-inverted)}
+body[data-dct-theme] ${send}:hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
+body[data-dct-theme] ${send}:disabled{opacity:.6}` : ''}
 /* Scoped to the enabled theme so turning it off really restores the native colours. */
 body[data-dct-theme] :is(${stop},${steer}){background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted)}
 body[data-dct-theme] :is(${stop},${steer}):hover:not(:disabled){background:var(--dsw-alias-button-primary-hover)}
 body[data-dct-theme] ${steerGhost}{color:var(--dsw-alias-brand-primary)}
 body[data-dct-theme] ${steerGhost}:hover:not(:disabled){color:var(--dsw-alias-button-primary-hover)}
-body[data-dct-stickers] button${role('newSession')}{height:48px}
+/* The ask card's 「推荐」 marker is a label painted with the host's
+   button-info-fill alias, and this theme maps that alias to the pale raised
+   fill — the word came out near-white on its own tint. Give it the accent fill
+   with the inverted label, like the send and stop controls above. The option
+   line carries data-option-line; the label span and the badge span are its only
+   children. (No backticks in this block: it sits inside the CSS template
+   literal, where one would end the string.) */
+body[data-dct-theme] [data-option-line]>span+span{background:var(--dsw-alias-brand-primary);color:var(--dsw-alias-label-primary-inverted)}
+${present(0) ? `body[data-dct-stickers] button${role('newSession')}{height:48px}
 body[data-dct-stickers] ${role('collapsed')} button${role('newSession')}{width:42px;height:42px}
-body[data-dct-stickers] ${role('collapsed')} ${newIcon}::before{width:36px;height:36px}
-body[data-dct-stickers] button${role('add')}[aria-label="添加文件或调用指令"]{position:relative;width:32px;height:32px}
+body[data-dct-stickers] ${role('collapsed')} ${newIcon}::before{width:36px;height:36px}` : ''}
+${present(2) ? `body[data-dct-stickers] button${role('add')}[aria-label="添加文件或调用指令"]{position:relative;width:32px;height:32px}
 body[data-dct-stickers] button${role('add')}[aria-label="添加文件或调用指令"]::before{content:"";position:absolute;left:-16px;bottom:calc(100% + 8px);width:64px;height:64px;${sticker(2)};opacity:0;visibility:hidden}
 body[data-dct-stickers] button${role('add')}[aria-label="添加文件或调用指令"]:not([aria-expanded="true"]):is(:hover,:focus-visible)::before{opacity:1;visibility:visible}
-body[data-dct-stickers] ${role('card')}:has(${role('menu')} [role="listbox"]) button${role('add')}::before{opacity:0;visibility:hidden}
-body[data-dct-stickers] button:is([aria-label="好的回答"],[aria-label="有问题的回答"]){position:relative;width:28px;height:28px}
-body[data-dct-stickers] button:is([aria-label="好的回答"],[aria-label="有问题的回答"])::before{content:"";position:absolute;left:-18px;bottom:calc(100% + 8px);width:64px;height:64px;opacity:0;visibility:hidden}
-body[data-dct-stickers] button[aria-label="好的回答"]::before{${sticker(4)}}
-body[data-dct-stickers] button[aria-label="有问题的回答"]::before{${sticker(3)}}
-body[data-dct-stickers] button:is([aria-label="好的回答"],[aria-label="有问题的回答"]):is(:hover,:focus-visible)::before{opacity:1;visibility:visible}
-body[data-dct-stickers] ${hello}{width:84px;height:84px;position:relative}
+body[data-dct-stickers] ${role('card')}:has(${role('menu')} [role="listbox"]) button${role('add')}::before{opacity:0;visibility:hidden}` : ''}
+${present(3) || present(4) ? `body[data-dct-stickers] button:is([aria-label="好的回答"],[aria-label="有问题的回答"]){width:28px;height:28px}` : ''}
+${present(1) ? `body[data-dct-stickers] ${hello}{width:84px;height:84px;position:relative}
 body[data-dct-stickers] ${hello} svg{display:none}
-body[data-dct-stickers] ${hello}::before{content:"";position:absolute;inset:0;${sticker(1)}}
+body[data-dct-stickers] ${hello}::before{content:"";position:absolute;inset:0;${sticker(1)}}` : ''}
 .dct-button-preview{position:fixed;z-index:10000;width:80px;height:80px;padding:6px;box-sizing:content-box;background:var(--dsw-specific-menu);border:1px solid var(--dsw-alias-border-l2);border-radius:16px;box-shadow:0 8px 24px rgba(0,0,0,.24);pointer-events:none}
+.dct-button-preview[data-kind="bare"]{width:64px;height:64px;padding:0;background:none;border:0;border-radius:0;box-shadow:none}
 .dct-button-preview[hidden],body:not([data-dct-stickers]) .dct-button-preview{display:none}
 .dct-button-preview img{width:100%;height:100%;object-fit:contain}
 @media(prefers-reduced-transparency:reduce){body[data-dct-art] ${sidebar}::before,body[data-dct-art] ${frame}::before,body[data-dct-art] ${role('rightbarCol')},body[data-dct-art] ${role('card')}:has(${role('input')}){background:var(--dsw-alias-bg-module-platform);backdrop-filter:none}}
-@media(max-width:600px){body[data-dct-art],body[data-dct-art] ${frame}{background-position:70% center}body[data-dct-stickers] ${hello}{width:64px;height:64px}body[data-dct-stickers] ${send}{width:84px}}
+/* Unplugged: the sidebar and the other glass layers go solid exactly like the
+   reduced-transparency fallback, so a battery session never mixes frosted chrome
+   with solid message panels. */
+body[data-dct-battery][data-dct-art] ${sidebar}::before,body[data-dct-battery][data-dct-art] ${frame}::before,body[data-dct-battery][data-dct-art] ${role('rightbarCol')},body[data-dct-battery][data-dct-art] ${role('card')}:has(${role('input')}){background:var(--dsw-alias-bg-module-platform);backdrop-filter:none;-webkit-backdrop-filter:none}
+@media(max-width:600px){body[data-dct-art],body[data-dct-art] ${frame}{background-position:70% center}${present(1) ? `body[data-dct-stickers] ${hello}{width:64px;height:64px}` : ''}${present(5) ? `body[data-dct-stickers] ${send}{width:84px}` : ''}}
 `;
 }
 
@@ -117,7 +162,8 @@ export function installButtonPreviews(controller, stickerAt) {
   preview.setAttribute('aria-hidden','true');
   const image=document.createElement('img');image.alt='';preview.appendChild(image);
   document.body.appendChild(preview);
-  const selector=`button${role('newSession')},button${role('primary')}:is([aria-label^="发送"],[aria-label^="Send"])`;
+  const feedback='button:is([aria-label="好的回答"],[aria-label="有问题的回答"])';
+  const selector=`button${role('newSession')},button${role('primary')}:is([aria-label^="发送"],[aria-label^="Send"]),${feedback}`;
   let active;
   const hide=()=>{preview.hidden=true;active=null;};
   const identify=target=>target instanceof Element?target.closest(selector):null;
@@ -126,11 +172,18 @@ export function installButtonPreviews(controller, stickerAt) {
     if(!button||!state.enabled||!state.stickers)return;
     if(active===button&&!preview.hidden)return;
     active=button;
-    const send=button.matches(role('primary'));
-    image.src=stickerAt(send?5:0);
-    const rect=button.getBoundingClientRect(),size=94;
-    const left=send?rect.right-size:rect.right+10;
-    const top=send?rect.top-size-10:rect.top+(rect.height-size)/2;
+    // The message feedback stickers sit in a stacking context below the message
+    // body, so their ::before was painted under the message card. Draw them on
+    // the body-level layer instead: hover must cover the card above the button.
+    const rated=button.matches(feedback),send=!rated&&button.matches(role('primary'));
+    const url=stickerAt(rated?(button.matches('[aria-label="好的回答"]')?4:3):(send?5:0));
+    // A deleted slot leaves the button on the host's own artwork: no preview.
+    if(!url){hide();return;}
+    image.src=url;
+    preview.dataset.kind=rated?'bare':'framed';
+    const rect=button.getBoundingClientRect(),size=rated?64:94;
+    const left=rated?rect.left-18:(send?rect.right-size:rect.right+10);
+    const top=rated?rect.top-size-8:(send?rect.top-size-10:rect.top+(rect.height-size)/2);
     preview.style.left=Math.max(8,Math.min(left,innerWidth-size-8))+'px';
     preview.style.top=Math.max(8,Math.min(top,innerHeight-size-8))+'px';
     preview.hidden=false;

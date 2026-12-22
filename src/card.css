@@ -14,6 +14,9 @@
 .dct-wallpaper-preview{height:170px;margin:-18px -18px 14px;overflow:hidden;border-radius:15px 15px 0 0;border-bottom:1px solid var(--dct-gold);background:#15283B}
 .dct-wallpaper-preview img{display:block;width:100%;height:100%;object-fit:cover;object-position:75% 37%}
 .dct-sticker{display:inline-block;flex-shrink:0;width:38px;height:38px;background-repeat:no-repeat;background-size:contain;background-position:center;vertical-align:middle}
+.dct-sticker.is-empty{display:inline-grid;place-items:center;font-size:16px;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l3);border-radius:8px;box-sizing:border-box}
+.dct-image-empty{display:grid;place-items:center;height:64px;font-size:20px;color:var(--dsw-alias-label-tertiary);border:1px dashed var(--dsw-alias-border-l3);border-radius:7px;background:var(--dsw-alias-bg-layer-2)}
+.dct-image-slot.is-hidden img{opacity:.45}
 .dct-options button{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:7px 11px}
 .dct-options .dct-sticker{width:28px;height:28px}
 .dct-decoration-options{display:flex;flex-wrap:wrap;gap:16px;margin:14px 0}
@@ -128,6 +131,7 @@
 .dct-ai-row-actions{display:flex;flex-wrap:wrap;align-items:center;gap:10px;margin-top:8px}
 .dct-ai-error{font-size:11px;line-height:1.5;color:var(--dsw-alias-state-error-primary)}
 .dct-ai-ok{font-size:11px;line-height:1.5;color:var(--dsw-alias-state-success-primary)}
+.dct-warn{margin:6px 0 0;font-size:11px;line-height:1.5;color:var(--dsw-alias-state-error-primary)}
 .dct-ai-previews{display:grid;grid-template-columns:1fr 1fr;gap:14px}
 .dct-ai-preview-wrap{min-width:0}
 .dct-ai-preview-label{display:block;margin-bottom:5px;font-size:11px;color:var(--dsw-alias-label-tertiary)}

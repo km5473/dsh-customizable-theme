@@ -1,7 +1,7 @@
-import { PALETTE_KEYS, SUPPORT_KEYS } from './palette.js';
+import { PALETTE_KEYS, SUPPORT_KEYS, paletteWarnings } from './palette.js';
 import { createController, STORAGE_KEY } from './controller.js';
 import { artCss, installHeroCopy, installButtonPreviews } from './art.js';
-import { gaussianGlassCss, createPanelBlurManager, pageEffectCss } from './glass.js';
+import { gaussianGlassCss, createPanelBlurManager, createBatterySaver, installThinkFrostCulling, pageEffectCss } from './glass.js';
 import { buildExport, parseImport, parsePaletteImport, STICKER_SLOTS, MODE_KEYS, NAME_LIMIT } from './config.js';
 import { createIndexedImageStore, normalizeImage, blobToDataUrl, dataUrlToBlob, downloadText } from './image-store.js';
 
@@ -22,15 +22,24 @@ export const dictionaries = {
 };
 Object.assign(dictionaries.zh, { importedColours:'配色已应用，壁纸与文案未改动。', importedColoursSame:'这组配色与当前一致，未做改动。' });
 Object.assign(dictionaries.en, { importedColours:'Colours applied. Wallpaper and copy untouched.', importedColoursSame:'These colours are already applied.' });
-Object.assign(dictionaries.zh, {material:'聊天框效果',materialNote:'高斯模糊会让消息面板略微磨砂。打开「高级模糊」会在输入卡外圈再套一层更宽的模糊边框。',advancedBlur:'高级模糊',gaussian:'高斯模糊',wallpaper:'全窗口壁纸',stickers:'日常按钮表情',artNote:'侧栏与顶部采用模糊玻璃效果。表情用于新会话、主页欢迎区和发送按钮；功能文字保留。',greeting:'你好呀',thinking:'思考中',reading:'认真看书',confused:'有点迷糊',good:'做得不错',heart:'送你一颗心',customColors:'配色自定义',customCopy:'文案与名称',customImages:'图片与表情',customHint:'下面的改动只保存在本机，可随时导出成配置文件。',resetGroup:'恢复本组默认',resetOne:'清除这一项',resetAll:'恢复默认配置',themeName:'主题名称',themeDesc:'主题描述',greetingLabel:'欢迎语',lightName:'浅色名称',darkName:'深色名称',stickerName:'表情名称',colorHex:'十六进制颜色',choose:'选择图片',restore:'恢复默认',resetImages:'全部恢复默认图片',exportConfig:'导出配置',importConfig:'导入配置',exported:'配置已导出。',imported:'配置已导入。',importInvalid:'配置文件无法识别，未做任何更改。',importVersion:'配置文件版本不匹配，未做任何更改。',importImageInvalid:'配置文件里的图片无法使用，未做任何更改。',importFailed:'配置文件读取失败，未做任何更改。',exportFailed:'配置导出失败。',imageFailed:'图片保存失败，请重试。',imageTooLarge:'图片太大，请换一张更小的图片。',imageUnavailable:'当前环境无法保存图片，本次选择只临时生效。',imageNote:'图片保存在本机浏览器里，不会上传。',credit:'© 2026 km5473 · MIT 许可',homepage:'项目主页',basedOn:'基于 dsh-vesna-theme',color_base:'基底',color_surface:'卡片面',color_sidebar:'侧栏',color_raised:'浮起面',color_elevated:'高层浮层',color_text:'正文',color_secondary:'次要文字',color_tertiary:'三级文字',color_muted:'弱化文字',color_accent:'强调色',color_accentHover:'强调悬停',color_accentSoft:'强调浅底',color_onAccent:'强调文字',color_border:'边框',color_hover:'悬停底',color_code:'代码底',color_support1:'辅助色1',color_support2:'辅助色2',color_support3:'辅助色3'});
-Object.assign(dictionaries.en, {material:'Message appearance',materialNote:'Gaussian blur frosts the message panels slightly. Advanced blur wraps a wider blur ring around the input card.',advancedBlur:'Advanced blur',gaussian:'Gaussian blur',wallpaper:'Full-window wallpaper',stickers:'Chibi stickers',artNote:'Wallpaper shading follows appearance. Turn it off to keep colors only.',greeting:'Hello',thinking:'Thinking',reading:'Reading',confused:'Confused',good:'Well done',heart:'A heart for you',customColors:'Custom colors',customCopy:'Text and names',customImages:'Images and stickers',customHint:'Changes stay on this machine and can be exported as a configuration file.',resetGroup:'Reset this group',resetOne:'Clear this entry',resetAll:'Reset all customization',themeName:'Theme name',themeDesc:'Theme description',greetingLabel:'Greeting',lightName:'Light name',darkName:'Dark name',stickerName:'Sticker name',colorHex:'Hex color',choose:'Choose image',restore:'Restore default',resetImages:'Restore all images',exportConfig:'Export config',importConfig:'Import config',exported:'Configuration exported.',imported:'Configuration imported.',importInvalid:'That file was not recognized. Nothing changed.',importVersion:'That file has a different version. Nothing changed.',importImageInvalid:'The images in that file are unusable. Nothing changed.',importFailed:'That file could not be read. Nothing changed.',exportFailed:'The configuration could not be exported.',imageFailed:'The image could not be saved. Try again.',imageTooLarge:'That image is too large. Choose a smaller one.',imageUnavailable:'Images cannot be saved here, so this choice lasts for this window only.',imageNote:'Images stay in this browser and are never uploaded.',credit:'© 2026 km5473 · MIT licence',homepage:'Project page',basedOn:'based on dsh-vesna-theme',color_base:'Base',color_surface:'Card surface',color_sidebar:'Sidebar',color_raised:'Raised',color_elevated:'Elevated',color_text:'Body text',color_secondary:'Secondary text',color_tertiary:'Tertiary text',color_muted:'Dimmed text',color_accent:'Accent',color_accentHover:'Accent hover',color_accentSoft:'Accent soft',color_onAccent:'On accent',color_border:'Border',color_hover:'Hover fill',color_code:'Code fill',color_support1:'Secondary 1',color_support2:'Secondary 2',color_support3:'Secondary 3'});
+Object.assign(dictionaries.zh, {material:'聊天框效果',materialNote:'高斯模糊会让消息面板略微磨砂。打开「高级模糊」会在输入卡外圈再套一层更宽的模糊边框；它依赖高斯模糊，关掉高斯模糊后自动失效。',advancedBlur:'高级模糊',batterySave:'拔电时自动省电',gaussian:'高斯模糊',wallpaper:'全窗口壁纸',stickers:'日常按钮表情',titleSticker:'主题名表情',artNote:'侧栏与顶部采用模糊玻璃效果。表情用于新会话、主页欢迎区和发送按钮；「主题名表情」只出现在设置卡标题前，可以单独替换或删除。',greeting:'你好呀',thinking:'思考中',reading:'认真看书',confused:'有点迷糊',good:'做得不错',heart:'送你一颗心',customColors:'配色自定义',customCopy:'文案与名称',customImages:'图片与表情',customHint:'下面的改动只保存在本机，可随时导出成配置文件。',resetGroup:'恢复本组默认',resetOne:'清除这一项',resetAll:'恢复默认配置',themeName:'主题名称',themeDesc:'主题描述',greetingLabel:'欢迎语',lightName:'浅色名称',darkName:'深色名称',stickerName:'表情名称',colorHex:'十六进制颜色',choose:'选择图片',restore:'恢复默认',deleteSticker:'删除表情',resetImages:'全部恢复默认图片',exportConfig:'导出配置',importConfig:'导入配置',exported:'配置已导出。',imported:'配置已导入。',importInvalid:'配置文件无法识别，未做任何更改。',importVersion:'配置文件版本不匹配，未做任何更改。',importImageInvalid:'配置文件里的图片无法使用，未做任何更改。',importFailed:'配置文件读取失败，未做任何更改。',exportFailed:'配置导出失败。',imageFailed:'图片保存失败，请重试。',imageTooLarge:'图片太大，请换一张更小的图片。',imageUnavailable:'当前环境无法保存图片，本次选择只临时生效。',imageNote:'图片保存在本机浏览器里，不会上传。',credit:'© 2026 km5473 · MIT 许可',homepage:'项目主页',basedOn:'基于 dsh-vesna-theme',color_base:'基底',color_surface:'卡片面',color_sidebar:'侧栏',color_raised:'浮起面',color_elevated:'高层浮层',color_text:'正文',color_secondary:'次要文字',color_tertiary:'三级文字',color_muted:'弱化文字',color_accent:'强调色',color_accentHover:'强调悬停',color_accentSoft:'强调浅底',color_onAccent:'强调文字',color_border:'边框',color_hover:'悬停底',color_code:'代码底',color_support1:'辅助色1',color_support2:'辅助色2',color_support3:'辅助色3'});
+Object.assign(dictionaries.en, {material:'Message appearance',materialNote:'Gaussian blur frosts the message panels slightly. Advanced blur wraps a wider ring around the message panels; it needs Gaussian blur and switches off with it.',advancedBlur:'Advanced blur',batterySave:'Save power on battery',gaussian:'Gaussian blur',wallpaper:'Full-window wallpaper',stickers:'Chibi stickers',titleSticker:'Title emoji',artNote:'Wallpaper shading follows appearance. The stickers dress the new-session button, the welcome area and the send button; the title emoji only marks this settings card and can be swapped or deleted on its own.',greeting:'Hello',thinking:'Thinking',reading:'Reading',confused:'Confused',good:'Well done',heart:'A heart for you',customColors:'Custom colors',customCopy:'Text and names',customImages:'Images and stickers',customHint:'Changes stay on this machine and can be exported as a configuration file.',resetGroup:'Reset this group',resetOne:'Clear this entry',resetAll:'Reset all customization',themeName:'Theme name',themeDesc:'Theme description',greetingLabel:'Greeting',lightName:'Light name',darkName:'Dark name',stickerName:'Sticker name',colorHex:'Hex color',choose:'Choose image',restore:'Restore default',deleteSticker:'Delete sticker',resetImages:'Restore all images',exportConfig:'Export config',importConfig:'Import config',exported:'Configuration exported.',imported:'Configuration imported.',importInvalid:'That file was not recognized. Nothing changed.',importVersion:'That file has a different version. Nothing changed.',importImageInvalid:'The images in that file are unusable. Nothing changed.',importFailed:'That file could not be read. Nothing changed.',exportFailed:'The configuration could not be exported.',imageFailed:'The image could not be saved. Try again.',imageTooLarge:'That image is too large. Choose a smaller one.',imageUnavailable:'Images cannot be saved here, so this choice lasts for this window only.',imageNote:'Images stay in this browser and are never uploaded.',credit:'© 2026 km5473 · MIT licence',homepage:'Project page',basedOn:'based on dsh-vesna-theme',color_base:'Base',color_surface:'Card surface',color_sidebar:'Sidebar',color_raised:'Raised',color_elevated:'Elevated',color_text:'Body text',color_secondary:'Secondary text',color_tertiary:'Tertiary text',color_muted:'Dimmed text',color_accent:'Accent',color_accentHover:'Accent hover',color_accentSoft:'Accent soft',color_onAccent:'On accent',color_border:'Border',color_hover:'Hover fill',color_code:'Code fill',color_support1:'Secondary 1',color_support2:'Secondary 2',color_support3:'Secondary 3'});
 
-Object.assign(dictionaries.zh, {aiPalette:'AI 生成配色',aiIntro:'传一张角色立绘：全身或半身、背景干净，能看清头发、服装和饰物。图片只用于这次生成，不会保存成壁纸。',aiImage:'角色立绘',aiChooseImage:'选择图片',aiRemoveImage:'移除图片',aiImageNote:'图片只进入聊天框，不会保存为壁纸。',aiPrompt:'提示词',aiGuidance:'补充指导（可选）',aiGuidanceHint:'会追加到提示词末尾，例如：主色用粉色、不要紫色、更活泼。',aiGuidancePlaceholder:'例如：主色希望是粉色；不要紫色；整体更活泼一点。',aiNewChat:'请新建对话',aiNewChatHint:'先新开一个对话，再点「填入聊天框」；避免旧上下文影响配色。',aiFillChat:'填入聊天框',aiFilled:'已填入聊天框；关闭设置后发送。',aiFillFailed:'写不进聊天框，请手动复制提示词。',aiNeedImage:'先选一张角色立绘。',aiReply:'粘贴 AI 回复',aiReplyHint:'把模型返回的 JSON 粘到这里；也可以直接粘完整回复。',aiParse:'解析并填入',aiParsed:'已解析，颜色列表已更新。',aiParseFailed:'没识别到完整的 19 个颜色，检查 JSON 是否齐全。',aiParseMissing:'缺少这些颜色：',aiDownload:'不消耗 Token？下载提示词给豆包 / 千问',aiDownloaded:'提示词已下载。',aiPreview:'效果图',aiApply:'应用配色',aiApplied:'AI 配色已应用。',aiAppliedSame:'这组配色与当前一致。',aiReset:'恢复当前配色',aiClose:'关闭',aiLight:'浅色',aiDark:'深色',aiColorNote:'每个颜色可点色块取色，也可以直接改 hex。',aiPromptNote:'预填的是精简版；别删掉 19 个 token 和用途说明。'});
-Object.assign(dictionaries.en, {aiPalette:'AI palette',aiIntro:'Use a character artwork: full or half body, clean background, visible hair, outfit and ornaments. The image is only used for this generation and never saved as wallpaper.',aiImage:'Character artwork',aiChooseImage:'Choose image',aiRemoveImage:'Remove image',aiImageNote:'The image only goes to the chat box; it is never saved as wallpaper.',aiPrompt:'Prompt',aiGuidance:'Extra guidance (optional)',aiGuidanceHint:'Appended to the prompt, e.g. make pink the main colour, avoid purple, keep it lively.',aiGuidancePlaceholder:'e.g. I want pink as the main colour; no purple; make it livelier.',aiNewChat:'Start a new conversation',aiNewChatHint:'Open a new chat before filling the composer, so old context does not affect the palette.',aiFillChat:'Fill chat box',aiFilled:'Filled the chat box; close settings and send.',aiFillFailed:'Could not write to the chat box. Copy the prompt manually.',aiNeedImage:'Choose a character artwork first.',aiReply:'Paste AI reply',aiReplyHint:'Paste the JSON the model returned, or the whole reply.',aiParse:'Parse and fill',aiParsed:'Parsed. The colour grid is updated.',aiParseFailed:'No complete 19-colour palette found. Check the JSON.',aiParseMissing:'Missing colours: ',aiDownload:'Rather not spend tokens? Download the prompt for Doubao / Qwen.',aiDownloaded:'Prompt downloaded.',aiPreview:'Preview',aiApply:'Apply colours',aiApplied:'AI colours applied.',aiAppliedSame:'These colours are already applied.',aiReset:'Restore current colours',aiClose:'Close',aiLight:'Light',aiDark:'Dark',aiColorNote:'Click a swatch to pick a colour, or edit the hex.',aiPromptNote:'The compact prompt is prefilled; keep the 19 tokens and the role notes.'});
+Object.assign(dictionaries.zh, {aiPalette:'AI 生成配色',aiIntro:'传一张角色立绘：全身或半身、背景干净，能看清头发、服装和饰物。图片只用于这次生成，不会保存成壁纸。',aiImage:'角色立绘',aiChooseImage:'选择图片',aiRemoveImage:'移除图片',aiImageNote:'图片只进入聊天框，不会保存为壁纸。',aiPrompt:'提示词',aiGuidance:'补充指导（可选）',aiGuidanceHint:'会追加到提示词末尾，例如：主色用粉色、不要紫色、更活泼。',aiGuidancePlaceholder:'例如：主色希望是粉色；不要紫色；整体更活泼一点。',aiNewChat:'请新建对话',aiNewChatHint:'先新开一个对话，再点「填入聊天框」；避免旧上下文影响配色。',aiFillChat:'填入聊天框',aiFilled:'已填入聊天框；关闭设置后发送。',aiFillFailed:'写不进聊天框，请手动复制提示词。',aiNeedImage:'先选一张角色立绘。',aiReply:'粘贴 AI 回复',aiReplyHint:'把模型返回的 JSON 粘到这里；也可以直接粘完整回复。',aiParse:'解析并填入',aiParsed:'已解析，颜色列表已更新。',aiParseFailed:'没识别到完整的 19 个颜色，检查 JSON 是否齐全。',aiParseMissing:'缺少这些颜色：',aiCopyPrompt:'复制完整提示词（给豆包 / 千问）',aiCopied:'完整提示词已复制，去粘贴即可。',aiCopyFailed:'复制失败，请手动选中提示词复制。',aiPreview:'效果图',aiApply:'应用配色',aiApplied:'AI 配色已应用。',aiAppliedSame:'这组配色与当前一致。',aiReset:'恢复当前配色',aiClose:'关闭',aiLight:'浅色',aiDark:'深色',aiColorNote:'每个颜色可点色块取色，也可以直接改 hex。',aiPromptNote:'预填的是精简版；别删掉 19 个 token 和用途说明。',aiModeCharacter:'角色立绘',aiModeBrand:'品牌涂装',aiBrandIntro:'填一个真实实体（车队 / 球队 / 航空公司彩绘 / 电竞战队 / 列车涂装），按它的官方涂装取色；不用传照片，也可以附一张参考图。',aiBrandEntity:'实体',aiBrandEntityHint:'会自动写进提示词第一行',aiBrandEntityPlaceholder:'例如：北京国安 / 法拉利 SF-25 / QantasLink A220 彩绘 / E5 系はやぶさ / 奥地利 WESTbahn',aiNeedBrand:'先在「实体」一栏填名字，例如北京国安。',aiChooseRef:'参考图（可选）',aiBrandImageNote:'可选：附一张涂装参考图；不传也能生成。',aiBrandGuidanceHint:'真实实体建议在「补充指导」里写清你要的那一版（赛季 / 站点 / 主客场 / 涂装版本）：模型会按它去查官方色，不写就容易拿到别的版本。',aiContrastWarn:'对比度不足：'});
+Object.assign(dictionaries.en, {aiPalette:'AI palette',aiIntro:'Use a character artwork: full or half body, clean background, visible hair, outfit and ornaments. The image is only used for this generation and never saved as wallpaper.',aiImage:'Character artwork',aiChooseImage:'Choose image',aiRemoveImage:'Remove image',aiImageNote:'The image only goes to the chat box; it is never saved as wallpaper.',aiPrompt:'Prompt',aiGuidance:'Extra guidance (optional)',aiGuidanceHint:'Appended to the prompt, e.g. make pink the main colour, avoid purple, keep it lively.',aiGuidancePlaceholder:'e.g. I want pink as the main colour; no purple; make it livelier.',aiNewChat:'Start a new conversation',aiNewChatHint:'Open a new chat before filling the composer, so old context does not affect the palette.',aiFillChat:'Fill chat box',aiFilled:'Filled the chat box; close settings and send.',aiFillFailed:'Could not write to the chat box. Copy the prompt manually.',aiNeedImage:'Choose a character artwork first.',aiReply:'Paste AI reply',aiReplyHint:'Paste the JSON the model returned, or the whole reply.',aiParse:'Parse and fill',aiParsed:'Parsed. The colour grid is updated.',aiParseFailed:'No complete 19-colour palette found. Check the JSON.',aiParseMissing:'Missing colours: ',aiCopyPrompt:'Copy the full prompt (for Doubao / Qwen)',aiCopied:'Full prompt copied — paste it into the other assistant.',aiCopyFailed:'Copy failed; select the prompt and copy it manually.',aiPreview:'Preview',aiApply:'Apply colours',aiApplied:'AI colours applied.',aiAppliedSame:'These colours are already applied.',aiReset:'Restore current colours',aiClose:'Close',aiLight:'Light',aiDark:'Dark',aiColorNote:'Click a swatch to pick a colour, or edit the hex.',aiPromptNote:'The compact prompt is prefilled; keep the 19 tokens and the role notes.',aiModeCharacter:'Character art',aiModeBrand:'Brand livery',aiBrandIntro:'Name a real subject (racing team, football club, airline livery, esports team, train livery) and let the model pull its official colours. No photo required; a reference image is optional.',aiBrandEntity:'Subject',aiBrandEntityHint:'Written onto the prompt’s first line',aiBrandEntityPlaceholder:'e.g. Beijing Guoan / Ferrari SF-25 / QantasLink A220 livery / E5 Hayabusa / WESTbahn',aiNeedBrand:'Fill in the “实体” (subject) field first, e.g. Beijing Guoan.',aiChooseRef:'Reference image (optional)',aiBrandImageNote:'Optional: attach a livery reference. Generation works without it.',aiBrandGuidanceHint:'For a real subject, name the version you want (season, route, home/away, livery edition) in the guidance: the model uses it when checking official colours — without it you may get a different version.',aiContrastWarn:'Low contrast: '});
 
 const MODES = ['default', 'light', 'dark', 'system'];
 const MODE_STICKER = { default:3, light:0, dark:2, system:1 };
 const STICKER_NAMES = ['greeting', 'thinking', 'reading', 'confused', 'good', 'heart'];
+
+/** One-line summary of the contrast pairs a palette breaks, or '' when all are
+ * readable. Shown under the colour cards and under the dialog's token list. */
+function contrastSummary(palette, t) {
+  const warnings = paletteWarnings(palette);
+  if (!warnings.length) return '';
+  const parts = warnings.map(({ a, b, ratio, min }) => `${t('color_' + a)}/${t('color_' + b)} ${ratio.toFixed(2)} < ${min}`);
+  return t('aiContrastWarn') + parts.join('，');
+}
 const SWATCHES = [['accent','colorTeal'], ['base','colorWhite'], ['text','colorNavy'], ['support1','color_support1'], ['support2','color_support2']];
 const COPY_FIELDS = [['title','themeName'], ['description','themeDesc'], ['greeting','greetingLabel']];
 /** `#rrggbb`, with the leading `#` optional so a pasted code is accepted. */
@@ -113,15 +122,22 @@ export function makeCard(React, art, chat) {
   function AiPaletteDialog({ controller, t, chat, initialPalette, onClose }) {
     const clone = palette => ({ light:{ ...palette.light }, dark:{ ...palette.dark } });
     const [draft, setDraft] = useState(() => clone(initialPalette));
+    const [source, setSource] = useState('character');
     const [image, setImage] = useState(null);
     const [imageUrl, setImageUrl] = useState('');
     const [prompt, setPrompt] = useState(AI_PLUGIN_PROMPT);
+    const [entity, setEntity] = useState('');
     const [guidance, setGuidance] = useState('');
     const [reply, setReply] = useState('');
     const [status, setStatus] = useState('');
-    const [downloadNote, setDownloadNote] = useState('');
+    const [copyNote, setCopyNote] = useState('');
     const [error, setError] = useState('');
     const [busy, setBusy] = useState(false);
+
+    useEffect(() => {
+      setPrompt(source === 'brand' ? AI_BRAND_PLUGIN_PROMPT : AI_PLUGIN_PROMPT);
+      setError('');
+    }, [source]);
 
     useEffect(() => {
       const onKey = event => { if (event.key === 'Escape') onClose(); };
@@ -153,11 +169,16 @@ export function makeCard(React, art, chat) {
 
     const composePrompt = () => {
       const extra = guidance.trim();
-      return extra ? prompt + '\n\n补充要求：\n' + extra : prompt;
+      // Brand mode: the entity is its own field and is written onto the first
+      // line of the prompt, so the textarea stays a reusable rule sheet.
+      const lead = source === 'brand' && entity.trim() ? '实体：' + entity.trim() + '\n\n' : '';
+      const body = lead + prompt;
+      return extra ? body + '\n\n补充要求：\n' + extra : body;
     };
 
     const fillChat = async () => {
-      if (!image) { setError(t('aiNeedImage')); return; }
+      if (source === 'character' && !image) { setError(t('aiNeedImage')); return; }
+      if (source === 'brand' && !entity.trim()) { setError(t('aiNeedBrand')); return; }
       if (!chat || typeof chat.fill !== 'function') { setError(t('aiFillFailed')); return; }
       setBusy(true); setError(''); setStatus('');
       try {
@@ -182,16 +203,30 @@ export function makeCard(React, art, chat) {
       setStatus(t('aiParsed'));
     };
 
-    const downloadPrompt = () => {
+    /** Compose the long-form prompt and copy it: handing it to Doubao / Qwen
+     * needs a paste, not a file, so a download would be one step too many. */
+    const copyPrompt = async () => {
       const extra = guidance.trim();
-      const body = extra ? AI_EXTERNAL_PROMPT + '\n\n## 我的补充要求\n' + extra : AI_EXTERNAL_PROMPT;
-      const blob = new Blob([body], { type:'text/markdown;charset=utf-8' });
-      const url = URL.createObjectURL(blob);
-      const anchor = document.createElement('a');
-      anchor.href = url; anchor.download = AI_PROMPT_FILENAME; anchor.rel = 'noopener';
-      document.body.appendChild(anchor); anchor.click(); anchor.remove();
-      setTimeout(() => URL.revokeObjectURL(url), 0);
-      setDownloadNote(t('aiDownloaded'));
+      const base = source === 'brand' ? AI_BRAND_EXTERNAL_PROMPT : AI_EXTERNAL_PROMPT;
+      const lead = source === 'brand' && entity.trim() ? '实体：' + entity.trim() + '\n\n' : '';
+      const body = lead + base + (extra ? '\n\n## 我的补充要求\n' + extra : '');
+      let copied = false;
+      try {
+        if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+          await navigator.clipboard.writeText(body);
+          copied = true;
+        }
+      } catch { copied = false; }
+      if (!copied) {
+        try {
+          const area = document.createElement('textarea');
+          area.value = body; area.setAttribute('readonly', ''); area.style.position = 'fixed'; area.style.opacity = '0';
+          document.body.appendChild(area); area.select();
+          copied = typeof document.execCommand === 'function' && document.execCommand('copy');
+          area.remove();
+        } catch { copied = false; }
+      }
+      setCopyNote(t(copied ? 'aiCopied' : 'aiCopyFailed'));
     };
 
     const apply = () => {
@@ -202,14 +237,18 @@ export function makeCard(React, art, chat) {
 
     const update = (mode, key, value) => setDraft(current => ({ ...current, [mode]:{ ...current[mode], [key]:value } }));
 
-    const modeBlock = mode => h('div', { className:'dct-ai-mode', key:mode },
-      h('div', { className:'dct-ai-mode-head' },
-        h('span', null, t(mode === 'light' ? 'aiLight' : 'aiDark')),
-        h('span', { className:'dct-ai-mode-count' }, '19')),
-      h('div', { className:'dct-ai-rows' }, PALETTE_KEYS.map(key => h(AiColorField, {
-        key, label:t('color_' + key), value:draft[mode][key],
-        onChange:value => update(mode, key, value)
-      }))));
+    const modeBlock = mode => {
+      const warn = contrastSummary(draft[mode], t);
+      return h('div', { className:'dct-ai-mode', key:mode },
+        h('div', { className:'dct-ai-mode-head' },
+          h('span', null, t(mode === 'light' ? 'aiLight' : 'aiDark')),
+          h('span', { className:'dct-ai-mode-count' }, '19')),
+        h('div', { className:'dct-ai-rows' }, PALETTE_KEYS.map(key => h(AiColorField, {
+          key, label:t('color_' + key), value:draft[mode][key],
+          onChange:value => update(mode, key, value)
+        }))),
+        warn ? h('p', { className:'dct-warn' }, warn) : null);
+    };
 
     const preview = mode => {
       const p = draft[mode];
@@ -240,21 +279,41 @@ export function makeCard(React, art, chat) {
         h('div', { className:'dct-ai-head' },
           h('div', null,
             h('h3', null, t('aiPalette')),
-            h('p', null, t('aiIntro'))),
+            h('p', null, t(source === 'brand' ? 'aiBrandIntro' : 'aiIntro'))),
           h('button', { type:'button', className:'dct-ai-close', 'aria-label':t('aiClose'), onClick:onClose },
             h('svg', { width:14, height:14, viewBox:'0 0 14 14', 'aria-hidden':true, focusable:'false' },
               h('path', { d:'M2.5 2.5l9 9M11.5 2.5l-9 9', fill:'none', stroke:'currentColor', strokeWidth:1.6, strokeLinecap:'round' })))),
 
         h('div', { className:'dct-ai-section' },
+          h('div', { className:'dct-ai-row-actions' },
+            h('button', {
+              type:'button', className: source === 'character' ? 'dct-ai-primary' : 'dct-mini',
+              'aria-pressed': source === 'character', onClick:() => setSource('character')
+            }, t('aiModeCharacter')),
+            h('button', {
+              type:'button', className: source === 'brand' ? 'dct-ai-primary' : 'dct-mini',
+              'aria-pressed': source === 'brand', onClick:() => setSource('brand')
+            }, t('aiModeBrand'))),
+          source === 'brand' ? h('div', { className:'dct-ai-guidance' },
+            h('div', { className:'dct-ai-guidance-head' },
+              h('span', null, t('aiBrandEntity')),
+              h('span', { className:'dct-ai-hint' }, t('aiBrandEntityHint'))),
+            h('input', {
+              type:'text', className:'dct-ai-select', value:entity, spellCheck:false,
+              placeholder:t('aiBrandEntityPlaceholder'),
+              onChange:event => setEntity(event.target.value), 'aria-label':t('aiBrandEntity')
+            })) : null),
+
+        h('div', { className:'dct-ai-section' },
           h('div', { className:'dct-ai-image-row' },
             imageUrl
               ? h('img', { className:'dct-ai-thumb', src:imageUrl, alt:'', decoding:'async' })
-              : h('div', { className:'dct-ai-thumb is-empty', 'aria-hidden':true }, '✧'),
+              : h('div', { className:'dct-ai-thumb is-empty', 'aria-hidden':true }, source === 'brand' ? '✈' : '✧'),
             h('div', { className:'dct-ai-image-actions' },
-              h('label', { className:'dct-action' }, t('aiChooseImage'),
+              h('label', { className:'dct-action' }, t(source === 'brand' ? 'aiChooseRef' : 'aiChooseImage'),
                 h('input', { type:'file', accept:'image/*', onChange:pickImage })),
               image ? h('button', { type:'button', className:'dct-mini', onClick:removeImage }, t('aiRemoveImage')) : null,
-              h('p', { className:'dct-ai-hint' }, t('aiImageNote'))))),
+              h('p', { className:'dct-ai-hint' }, t(source === 'brand' ? 'aiBrandImageNote' : 'aiImageNote'))))),
 
         h('div', { className:'dct-ai-section' },
           h('div', { className:'dct-ai-newchat' },
@@ -275,11 +334,15 @@ export function makeCard(React, art, chat) {
               className:'dct-ai-textarea is-guidance', rows:3, value:guidance, spellCheck:false,
               placeholder:t('aiGuidancePlaceholder'),
               onChange:event => setGuidance(event.target.value), 'aria-label':t('aiGuidance')
-            })),
+            }),
+            // Real subjects need the user to pin the version: the prompt tells the
+            // model to search official colours, and this is where that search gets
+            // its target.
+            source === 'brand' ? h('p', { className:'dct-ai-hint' }, t('aiBrandGuidanceHint')) : null),
           h('div', { className:'dct-ai-row-actions' },
             h('button', { type:'button', className:'dct-ai-primary', disabled:busy, onClick:fillChat }, t('aiFillChat')),
-            h('button', { type:'button', className:'dct-ai-link', onClick:downloadPrompt }, t('aiDownload')),
-            downloadNote ? h('span', { className:'dct-ai-ok' }, downloadNote) : null)),
+            h('button', { type:'button', className:'dct-ai-link', onClick:copyPrompt }, t('aiCopyPrompt')),
+            copyNote ? h('span', { className:'dct-ai-ok' }, copyNote) : null)),
 
         h('div', { className:'dct-ai-section' },
           h('div', { className:'dct-ai-section-head' },
@@ -327,7 +390,13 @@ export function makeCard(React, art, chat) {
       finally { pending.current = false; setBusy(false); }
     };
 
-    const sticker = (index, className='') => h('span', { className:'dct-sticker '+className, 'aria-hidden':true, style:{ backgroundImage:`url("${art.sticker(state,index)}")` } });
+    const sticker = (index, className='') => {
+      const url = art.sticker(state, index);
+      return h('span', {
+        className:'dct-sticker ' + className + (url ? '' : ' is-empty'), 'aria-hidden':true,
+        style: url ? { backgroundImage:`url("${url}")` } : null
+      }, url ? null : '✧');
+    };
 
     const pickImage = (event, kind, index) => {
       const file = event.target.files && event.target.files[0];
@@ -343,16 +412,17 @@ export function makeCard(React, art, chat) {
 
     const exportConfig = () => run(async () => {
       const current = controller.getSnapshot();
-      const images = { wallpaper:null, stickers:Array.from({ length:STICKER_SLOTS }, () => null) };
+      const images = { wallpaper:null, stickers:Array.from({ length:STICKER_SLOTS }, () => null), titleSticker:null };
       try {
         if (current.images.wallpaper) images.wallpaper = await blobToDataUrl(current.images.wallpaper);
         for (let index = 0; index < STICKER_SLOTS; index++) {
           if (current.images.stickers[index]) images.stickers[index] = await blobToDataUrl(current.images.stickers[index]);
         }
+        if (current.images.titleSticker) images.titleSticker = await blobToDataUrl(current.images.titleSticker);
       } catch { controller.notify('exportFailed'); return; }
       const document_ = buildExport({
         palette:current.colors, title:current.title, description:current.description, greeting:current.greeting,
-        modeNames:current.modeNames, stickerNames:current.stickerNames, images
+        modeNames:current.modeNames, stickerNames:current.stickerNames, images, hidden:current.images.hidden
       });
       downloadText(`dsh-custom-theme-${stamp()}.json`, JSON.stringify(document_, null, 2));
       controller.notify('exported');
@@ -381,7 +451,8 @@ export function makeCard(React, art, chat) {
         try {
           blobs = {
             wallpaper: parsed.config.images.wallpaper ? dataUrlToBlob(parsed.config.images.wallpaper) : null,
-            stickers: parsed.config.images.stickers.map(value => value ? dataUrlToBlob(value) : null)
+            stickers: parsed.config.images.stickers.map(value => value ? dataUrlToBlob(value) : null),
+            titleSticker: parsed.config.images.titleSticker ? dataUrlToBlob(parsed.config.images.titleSticker) : null
           };
         } catch { controller.notify('importFailed'); return; }
         const ok = await controller.applyConfig(parsed.config, blobs);
@@ -390,8 +461,13 @@ export function makeCard(React, art, chat) {
     };
 
     const restoreAllImages = () => run(async () => {
-      for (let index = 0; index < STICKER_SLOTS; index++) await controller.setImage('sticker', index, null);
+      for (let index = 0; index < STICKER_SLOTS; index++) {
+        await controller.setImage('sticker', index, null);
+        controller.setStickerHidden(index, false);
+      }
+      await controller.setImage('title', 0, null);
       await controller.setImage('wallpaper', -1, null);
+      controller.setTitleHidden(false);
     });
 
     const colorField = (mode, key) => {
@@ -405,26 +481,44 @@ export function makeCard(React, art, chat) {
     };
 
     const imageSlot = (kind, index, wide) => {
-      const source = kind === 'wallpaper' ? art.wallpaper(state) : art.sticker(state, index);
-      const overridden = kind === 'wallpaper' ? Boolean(state.images.wallpaper) : Boolean(state.images.stickers[index]);
-      return h('div', { key:kind + index, className:'dct-image-slot' + (wide ? '' : ' is-sticker') },
-        h('img', { src:source, alt:'', decoding:'async' }),
-        kind === 'wallpaper'
-          ? h('span', { className:'dct-image-label' }, t('wallpaper'))
-          : h('input', {
-              type:'text', className:'dct-image-name', value:state.stickerNames[index], maxLength:NAME_LIMIT,
-              placeholder:t(STICKER_NAMES[index]), 'aria-label':t('stickerName') + ' · ' + t(STICKER_NAMES[index]),
-              onChange:event => controller.setStickerName(index, event.target.value)
-            }),
+      const isTitle = kind === 'title';
+      const source = isTitle ? art.titleSticker(state) : kind === 'wallpaper' ? art.wallpaper(state) : art.sticker(state, index);
+      const overridden = isTitle
+        ? Boolean(state.images.titleSticker)
+        : kind === 'wallpaper' ? Boolean(state.images.wallpaper) : Boolean(state.images.stickers[index]);
+      const hidden = isTitle ? state.images.hidden.title : kind === 'sticker' ? state.images.hidden.stickers[index] : false;
+      const clear = () => run(async () => {
+        await controller.setImage(kind, index, null);
+        if (isTitle) controller.setTitleHidden(false); else controller.setStickerHidden(index, false);
+      });
+      return h('div', { key:kind + index, className:'dct-image-slot' + (wide ? '' : ' is-sticker') + (hidden ? ' is-hidden' : '') },
+        source ? h('img', { src:source, alt:'', decoding:'async' }) : h('div', { className:'dct-image-empty', 'aria-hidden':true }, '✧'),
+        isTitle
+          ? h('span', { className:'dct-image-label' }, t('titleSticker'))
+          : kind === 'wallpaper'
+            ? h('span', { className:'dct-image-label' }, t('wallpaper'))
+            : h('input', {
+                type:'text', className:'dct-image-name', value:state.stickerNames[index], maxLength:NAME_LIMIT,
+                placeholder:t(STICKER_NAMES[index]), 'aria-label':t('stickerName') + ' · ' + t(STICKER_NAMES[index]),
+                onChange:event => controller.setStickerName(index, event.target.value)
+              }),
         h('div', { className:'dct-image-actions' },
           h('label', { className:'dct-mini' }, t('choose'),
             h('input', { type:'file', accept:'image/*', onChange:event => pickImage(event, kind, index) })),
-          overridden ? h('button', { type:'button', className:'dct-mini', disabled:busy, onClick:() => run(() => controller.setImage(kind, index, null)) }, t('restore')) : null));
+          kind === 'wallpaper' ? null : h('button', {
+            type:'button', className:'dct-mini', disabled:busy,
+            onClick:() => run(() => isTitle ? controller.setTitleHidden(true) : controller.setStickerHidden(index, true))
+          }, t('deleteSticker')),
+          overridden || hidden ? h('button', { type:'button', className:'dct-mini', disabled:busy, onClick:clear }, t('restore')) : null));
     };
 
     return h('section', { className:'dct-card', 'aria-label':t('title') },
       state.enabled && state.wallpaper ? h('div', { className:'dct-wallpaper-preview', 'aria-hidden':true }, h('img', { src:art.wallpaper(state), alt:'', decoding:'async' })) : null,
-      h('div', { className:'dct-heading' }, state.enabled && state.stickers ? sticker(0) : h('span', { className:'dct-mark', 'aria-hidden':true }, '✧'), h('h3', null, state.title || t('title'))),
+      h('div', { className:'dct-heading' },
+        state.enabled && state.stickers && art.titleSticker(state)
+          ? h('span', { className:'dct-sticker', 'aria-hidden':true, style:{ backgroundImage:`url("${art.titleSticker(state)}")` } })
+          : h('span', { className:'dct-mark', 'aria-hidden':true }, '✧'),
+        h('h3', null, state.title || t('title'))),
       h('p', { className:'dct-description' }, state.description || t('description')),
       h('div', { className:'dct-options', role:'group', 'aria-label':t('title') },
         MODES.map(mode => h('button', {
@@ -448,10 +542,18 @@ export function makeCard(React, art, chat) {
           t('gaussian')),
         h('label', { className:'dct-material-switch' },
           h('input', {
-            type:'checkbox', checked:state.advancedBlur, disabled:!state.enabled || !state.wallpaper,
+            type:'checkbox', checked:state.advancedBlur && state.panelBlur, disabled:!state.enabled || !state.wallpaper || !state.panelBlur,
             onChange:event => controller.setAdvancedBlur(event.target.checked)
           }),
-          t('advancedBlur'))),
+          t('advancedBlur')),
+        // The battery rule itself: on by default, and the only thing the card
+        // controls about it.
+        h('label', { className:'dct-material-switch' },
+          h('input', {
+            type:'checkbox', checked:state.batterySave, disabled:!state.enabled || !state.wallpaper,
+            onChange:event => controller.setBatterySave(event.target.checked)
+          }),
+          t('batterySave'))),
       h('p', { className:'dct-description' }, t('materialNote')),
       h('p', { className:'dct-description' }, t('artNote')),
       state.enabled && state.stickers ? h('div', { className:'dct-sticker-gallery' }, STICKER_NAMES.map((name,index) => h('div', { key:name, title:stickerName(index) }, sticker(index), h('span', null, stickerName(index))))) : null,
@@ -459,11 +561,15 @@ export function makeCard(React, art, chat) {
         h('p', { className:'dct-description' }, t('customHint')),
         h('details', { className:'dct-custom' },
           h('summary', null, t('customColors')),
-          h('div', { className:'dct-custom-body' }, MODE_KEYS.map(mode => h('div', { key:mode, className:'dct-color-group' },
-            h('div', { className:'dct-color-group-head' },
-              h('span', null, modeLabel(mode)),
-              h('button', { type:'button', className:'dct-mini', disabled:busy || !Object.keys(state.colors[mode]).length, onClick:() => controller.resetColors(mode) }, t('resetGroup'))),
-            h('div', { className:'dct-color-grid' }, PALETTE_KEYS.map(key => colorField(mode, key))))))),
+          h('div', { className:'dct-custom-body' }, MODE_KEYS.map(mode => {
+            const warn = contrastSummary(state.palette[mode], t);
+            return h('div', { key:mode, className:'dct-color-group' },
+              h('div', { className:'dct-color-group-head' },
+                h('span', null, modeLabel(mode)),
+                h('button', { type:'button', className:'dct-mini', disabled:busy || !Object.keys(state.colors[mode]).length, onClick:() => controller.resetColors(mode) }, t('resetGroup'))),
+              h('div', { className:'dct-color-grid' }, PALETTE_KEYS.map(key => colorField(mode, key))),
+              warn ? h('p', { className:'dct-warn' }, warn) : null);
+          }))),
         h('details', { className:'dct-custom' },
           h('summary', null, t('customCopy')),
           h('div', { className:'dct-custom-body' },
@@ -481,6 +587,7 @@ export function makeCard(React, art, chat) {
           h('div', { className:'dct-custom-body' },
             h('div', { className:'dct-image-grid' }, imageSlot('wallpaper', -1, true)),
             h('div', { className:'dct-image-grid' }, STICKER_NAMES.map((name,index) => imageSlot('sticker', index, false))),
+            h('div', { className:'dct-image-grid' }, imageSlot('title', 0, false)),
             h('div', { className:'dct-image-actions' },
               h('button', { type:'button', className:'dct-mini', disabled:busy, onClick:restoreAllImages }, t('resetImages'))),
             h('p', { className:'dct-description' }, t('imageNote')))),
@@ -534,13 +641,26 @@ export function applyClient(ctx, React, css, assets) {
     objectUrls.add(url);
     return url;
   };
-  const ensureDefaults = () => defaults ??= { wallpaper:defaultUrl(assets.wallpaper), stickers:assets.individual.map(defaultUrl) };
+  const ensureDefaults = () => defaults ??= {
+    wallpaper: defaultUrl(assets.wallpaper),
+    stickers: assets.individual.map(defaultUrl)
+  };
 
   // Live artwork accessors: the settings card and the button previews read them
-  // on demand, so replacing an image needs no re-registration.
+  // on demand, so replacing an image needs no re-registration. A deleted slot
+  // resolves to null: the card draws a placeholder and the CSS paints nothing.
   const art = {
     wallpaper(state) { return urlFor(state.images.wallpaper) ?? ensureDefaults().wallpaper; },
-    sticker(state, index) { return urlFor(state.images.stickers[index]) ?? ensureDefaults().stickers[index]; }
+    sticker(state, index) {
+      if (state.images.hidden?.stickers?.[index]) return null;
+      return urlFor(state.images.stickers[index]) ?? ensureDefaults().stickers[index];
+    },
+    /** Heading mark: its own slot when set, otherwise the first sticker, so a
+     * record saved before the slot existed keeps the look it was saved with. */
+    titleSticker(state) {
+      if (state.images.hidden?.title) return null;
+      return urlFor(state.images.titleSticker) ?? art.sticker(state, 0);
+    }
   };
 
   // The settings card talks to the live conversation only through this small
@@ -603,8 +723,14 @@ export function applyClient(ctx, React, css, assets) {
     const artStyle = document.createElement('style');
     artStyle.dataset.plugin = 'dsh-custom-theme-art';
     document.head.appendChild(artStyle);
-    // The panel blur owns its own body marker plus the Gaussian marker scan.
+    // The panel blur owns its own body marker plus the Gaussian marker scan. The
+    // power-saver watcher owns the solid fallback marker and reports the
+    // environment state back into the card, so it can say what it is doing.
     const panelBlur = createPanelBlurManager();
+    // Unplugged: drop to the reduced look automatically.
+    const batterySaver = createBatterySaver();
+    // Only rows inside the viewport pay for the thinking-box frost.
+    const frostCulling = installThinkFrostCulling();
     let signature = '';
     const sync = () => {
       const state = controller.getSnapshot();
@@ -619,11 +745,12 @@ export function applyClient(ctx, React, css, assets) {
       else body.removeAttribute('data-dct-art');
       body.toggleAttribute('data-dct-stickers', state.enabled && state.stickers);
       panelBlur.sync(state);
+      batterySaver.sync(state);
     };
     const disposePreviews = installButtonPreviews(controller, index => art.sticker(controller.getSnapshot(), index));
     sync();
     const unsubscribe = controller.subscribe(sync);
-    return () => {unsubscribe();panelBlur.dispose();disposePreviews();artStyle.remove();if(previousTheme===null)body.removeAttribute('data-dct-theme');else body.setAttribute('data-dct-theme',previousTheme);if(previous===null)body.removeAttribute('data-dct-art');else body.setAttribute('data-dct-art',previous);if(previousStickers===null)body.removeAttribute('data-dct-stickers');else body.setAttribute('data-dct-stickers',previousStickers);};
+    return () => {unsubscribe();panelBlur.dispose();batterySaver.dispose();frostCulling();disposePreviews();artStyle.remove();if(previousTheme===null)body.removeAttribute('data-dct-theme');else body.setAttribute('data-dct-theme',previousTheme);if(previous===null)body.removeAttribute('data-dct-art');else body.setAttribute('data-dct-art',previous);if(previousStickers===null)body.removeAttribute('data-dct-stickers');else body.setAttribute('data-dct-stickers',previousStickers);};
   });
   ctx.effect(() => ctx.locale.register('settings.custom-theme', dictionaries));
   ctx.slots.inject('settings.general.item', () => ctx.slots.register({

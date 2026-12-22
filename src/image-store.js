@@ -8,15 +8,16 @@
 import { UPLOAD_LIMITS, IMAGE_LIMITS, STICKER_SLOTS } from './config.js';
 
 /** Object-store keys, in a fixed order so a fresh install reads predictably. */
-export const IMAGE_KEYS = Object.freeze(['wallpaper', ...Array.from({ length: STICKER_SLOTS }, (_, index) => 'sticker:' + index)]);
+export const IMAGE_KEYS = Object.freeze(['wallpaper', ...Array.from({ length: STICKER_SLOTS }, (_, index) => 'sticker:' + index), 'title-sticker']);
 
 /** Map a settings-card slot onto its store key.
- * @param kind - 'wallpaper' or 'sticker'.
- * @param index - sticker slot, ignored for the wallpaper.
+ * @param kind - 'wallpaper', 'sticker' or 'title'.
+ * @param index - sticker slot, ignored for the wallpaper and the title mark.
  * @returns the store key, or null for an unknown slot.
  */
 export function imageKey(kind, index) {
   if (kind === 'wallpaper') return 'wallpaper';
+  if (kind === 'title') return 'title-sticker';
   if (kind === 'sticker' && Number.isInteger(index) && index >= 0 && index < STICKER_SLOTS) return 'sticker:' + index;
   return null;
 }

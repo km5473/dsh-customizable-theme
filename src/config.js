@@ -91,6 +91,16 @@ export function isEmbeddedImage(value, limit) {
   return typeof value === 'string' && IMAGE_PATTERN.test(value) && dataUrlBytes(value) <= limit;
 }
 
+/** Whether a slot was deleted by the user. Missing means "show the artwork",
+ * so records written before this field existed keep their look. */
+export function sanitizeHidden(value) {
+  const stickers = value && Array.isArray(value.stickers) ? value.stickers : [];
+  return {
+    stickers: Array.from({ length: STICKER_SLOTS }, (_, index) => stickers[index] === true),
+    title: Boolean(value && value.title === true)
+  };
+}
+
 /** Assemble the exported document. Images are embedded as data URLs so one
  * file carries the whole look; only customizations are written, never the
  * enable toggles or the native light/dark preference.
@@ -111,7 +121,11 @@ export function buildExport(state) {
     stickerNames: sanitizeStickerNames(state.stickerNames),
     images: {
       wallpaper: typeof images.wallpaper === 'string' ? images.wallpaper : null,
-      stickers: Array.from({ length: STICKER_SLOTS }, (_, index) => typeof stickers[index] === 'string' ? stickers[index] : null)
+      stickers: Array.from({ length: STICKER_SLOTS }, (_, index) => typeof stickers[index] === 'string' ? stickers[index] : null),
+      titleSticker: typeof images.titleSticker === 'string' ? images.titleSticker : null,
+      // Hidden slots keep their artwork out of the page without deleting it, so
+      // a config can carry both "what was uploaded" and "what the user removed".
+      hidden: sanitizeHidden(state.hidden)
     }
   };
   return document;
@@ -195,6 +209,8 @@ export function parseImport(text) {
   if (wallpaper !== null && !isEmbeddedImage(wallpaper, IMAGE_LIMITS.wallpaper)) return { ok: false, reason: 'importImageInvalid' };
   const stickers = Array.from({ length: STICKER_SLOTS }, (_, index) => stickerSource[index] ?? null);
   for (const value of stickers) if (value !== null && !isEmbeddedImage(value, IMAGE_LIMITS.sticker)) return { ok: false, reason: 'importImageInvalid' };
+  const titleSticker = images.titleSticker ?? null;
+  if (titleSticker !== null && !isEmbeddedImage(titleSticker, IMAGE_LIMITS.sticker)) return { ok: false, reason: 'importImageInvalid' };
 
   return { ok: true, config: {
     palette,
@@ -203,6 +219,7 @@ export function parseImport(text) {
     greeting: sanitizeText(data.greeting, TEXT_LIMITS.greeting),
     modeNames: sanitizeModeNames(data.modeNames),
     stickerNames: sanitizeStickerNames(data.stickerNames),
-    images: { wallpaper, stickers }
+    hidden: sanitizeHidden(images.hidden),
+    images: { wallpaper, stickers, titleSticker }
   } };
 }

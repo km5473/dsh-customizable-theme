@@ -49,7 +49,7 @@ test('storage write failures keep the current choice usable and report the limit
 });
 test('malformed boolean is not treated as enabled and can be repaired by choosing',()=>{
   const f=fixture('{"version":1,"enabled":"false"}');const c=createController(f.theme,f.storage);
-  assert.equal(c.getSnapshot().enabled,false);c.choose('system');assert.deepEqual(JSON.parse(f.data.get(STORAGE_KEY)),{version:1,enabled:true,wallpaper:true,stickers:true,panelBlur:true,advancedBlur:true});
+  assert.equal(c.getSnapshot().enabled,false);c.choose('system');assert.deepEqual(JSON.parse(f.data.get(STORAGE_KEY)),{version:1,enabled:true,wallpaper:true,stickers:true,panelBlur:true,advancedBlur:true,batterySave:true});
 });
 test('corrupted JSON restores default colors until the user chooses again',()=>{
   const f=fixture('{broken');const c=createController(f.theme,f.storage);
@@ -142,8 +142,18 @@ test('the chat-panel blur switch defaults to on, persists, folds legacy records 
   assert.equal(c.getSnapshot().panelBlur,false);
   assert.equal(JSON.parse(f.data.get(STORAGE_KEY)).panelBlur,false);
   assert.throws(()=>c.setPanelBlur('frosted'));
-  // The advanced-blur switch rides along in the same record.
+  // The advanced-blur switch rides along in the same record, but it paints on
+  // top of the Gaussian material: switching that off clears it instead of
+  // leaving a halo that would flicker without the material layer.
+  assert.equal(c.getSnapshot().advancedBlur,false);
+  c.setPanelBlur(true);
+  c.setAdvancedBlur(true);
   assert.equal(c.getSnapshot().advancedBlur,true);
+  c.setPanelBlur(false);
+  assert.equal(c.getSnapshot().advancedBlur,false);
+  // It cannot be switched on by itself while the material is off.
+  c.setAdvancedBlur(true);
+  assert.equal(c.getSnapshot().advancedBlur,false);
   c.setAdvancedBlur(false);
   assert.equal(c.getSnapshot().advancedBlur,false);
   assert.equal(JSON.parse(f.data.get(STORAGE_KEY)).advancedBlur,false);
@@ -165,6 +175,19 @@ test('the chat-panel blur switch defaults to on, persists, folds legacy records 
   // A corrupted value is ignored rather than thrown at the card.
   const odd=fixture('{"version":1,"enabled":true,"material":"glass"}');
   assert.equal(createController(odd.theme,odd.storage).getSnapshot().panelBlur,true);
+});
+test('the battery switch defaults to on, persists, and rejects nonsense',()=>{
+  const f=fixture();const c=createController(f.theme,f.storage);
+  assert.equal(c.getSnapshot().batterySave,true,'the battery look is on by default');
+  c.setBatterySave(false);
+  assert.equal(c.getSnapshot().batterySave,false);
+  assert.equal(JSON.parse(f.data.get(STORAGE_KEY)).batterySave,false);
+  assert.throws(()=>c.setBatterySave('on battery'));
+  c.dispose();
+  assert.equal(createController(f.theme,f.storage).getSnapshot().batterySave,false);
+  // A record written before the switch existed keeps the feature on.
+  const fresh=fixture('{"version":1,"enabled":true}');
+  assert.equal(createController(fresh.theme,fresh.storage).getSnapshot().batterySave,true);
 });
 test('a corrupt customization record is dropped without disabling the theme',()=>{
   const f=fixture(null,'{broken');const c=createController(f.theme,f.storage);

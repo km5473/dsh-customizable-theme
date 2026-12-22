@@ -1,5 +1,5 @@
 import { resolvePalettes, buildTokenOverrides, buildArtOverrides, paletteKey } from './palette.js';
-import { sanitizePalette, sanitizeText, sanitizeStickerNames, sanitizeModeNames, TEXT_LIMITS, NAME_LIMIT, MODE_KEYS, STICKER_SLOTS } from './config.js';
+import { sanitizePalette, sanitizeText, sanitizeStickerNames, sanitizeModeNames, sanitizeHidden, TEXT_LIMITS, NAME_LIMIT, MODE_KEYS, STICKER_SLOTS } from './config.js';
 import { imageKey } from './image-store.js';
 
 /** Persisted theme toggles and native scheme preference. */
@@ -16,8 +16,13 @@ export const DEFAULT_PANEL_BLUR = true;
 /** Advanced blur switch: a wider Gaussian halo wrapped around the input card's
  * edge, on top of the panel switch. */
 export const DEFAULT_ADVANCED_BLUR = true;
+/** Battery switch: while the machine runs on its battery the theme drops to the
+ * same solid look the OS "reduce transparency" preference asks for. On by
+ * default — it is the point of the feature — and can be switched off in the card. */
+export const DEFAULT_BATTERY_SAVE = true;
 
-const EMPTY_IMAGES = () => ({ wallpaper: null, stickers: Array.from({ length: STICKER_SLOTS }, () => null) });
+const EMPTY_IMAGES = () => ({ wallpaper: null, stickers: Array.from({ length: STICKER_SLOTS }, () => null), titleSticker: null });
+const EMPTY_HIDDEN = () => ({ stickers: Array.from({ length: STICKER_SLOTS }, () => false), title: false });
 const EMPTY_COLORS = () => ({ light: {}, dark: {} });
 const EMPTY_MODE_NAMES = () => ({ light: '', dark: '' });
 const EMPTY_STICKER_NAMES = () => Array.from({ length: STICKER_SLOTS }, () => '');
@@ -54,6 +59,7 @@ export function createController(theme, storage, options = {}) {
   let stickers = true;
   let panelBlur = DEFAULT_PANEL_BLUR;
   let advancedBlur = DEFAULT_ADVANCED_BLUR;
+  let batterySave = DEFAULT_BATTERY_SAVE;
   let storageState = 'saved';
   let readOnly = false;
   let colors = EMPTY_COLORS();
@@ -63,6 +69,7 @@ export function createController(theme, storage, options = {}) {
   let greeting = '';
   let modeNames = EMPTY_MODE_NAMES();
   let stickerNames = EMPTY_STICKER_NAMES();
+  let hidden = EMPTY_HIDDEN();
   let images = EMPTY_IMAGES();
   let imageState = imageStore ? 'loading' : 'unavailable';
   let notice = '';
@@ -87,6 +94,7 @@ export function createController(theme, storage, options = {}) {
     stickers = typeof data.stickers === 'boolean' ? data.stickers : true;
     panelBlur = readPanelBlur(data);
     advancedBlur = typeof data?.advancedBlur === 'boolean' ? data.advancedBlur : DEFAULT_ADVANCED_BLUR;
+    batterySave = typeof data?.batterySave === 'boolean' ? data.batterySave : DEFAULT_BATTERY_SAVE;
   }
 
   function readCustom() {
@@ -111,6 +119,7 @@ export function createController(theme, storage, options = {}) {
     greeting = sanitizeText(data.greeting, TEXT_LIMITS.greeting);
     modeNames = sanitizeModeNames(data.modeNames);
     stickerNames = sanitizeStickerNames(data.stickerNames);
+    hidden = sanitizeHidden(data.hidden);
   }
 
   function read() {
@@ -123,7 +132,7 @@ export function createController(theme, storage, options = {}) {
     if (readOnly) return;
     try {
       if (!storage) throw new Error('storage unavailable');
-      storage.setItem(STORAGE_KEY, JSON.stringify({ version:1, enabled, wallpaper, stickers, panelBlur, advancedBlur }));
+      storage.setItem(STORAGE_KEY, JSON.stringify({ version:1, enabled, wallpaper, stickers, panelBlur, advancedBlur, batterySave }));
       storageState = 'saved';
     } catch { storageState = 'unavailable'; }
   }
@@ -132,7 +141,7 @@ export function createController(theme, storage, options = {}) {
     if (readOnly) return;
     try {
       if (!storage) throw new Error('storage unavailable');
-      storage.setItem(CUSTOM_KEY, JSON.stringify({ version:1, palette:colors, title, description, greeting, modeNames, stickerNames }));
+      storage.setItem(CUSTOM_KEY, JSON.stringify({ version:1, palette:colors, title, description, greeting, modeNames, stickerNames, hidden }));
       storageState = 'saved';
     } catch { storageState = 'unavailable'; }
   }
@@ -141,7 +150,7 @@ export function createController(theme, storage, options = {}) {
     if (disposed) return;
     const active = theme.getTheme();
     snapshot = Object.freeze({
-      enabled, wallpaper, stickers, panelBlur, advancedBlur, storageState, imageState, notice,
+      enabled, wallpaper, stickers, panelBlur, advancedBlur, batterySave, storageState, imageState, notice,
       preference:active.preference,
       scheme:active.active.colorScheme,
       palette,
@@ -149,7 +158,12 @@ export function createController(theme, storage, options = {}) {
       title, description, greeting,
       modeNames:Object.freeze({ ...modeNames }),
       stickerNames:Object.freeze([...stickerNames]),
-      images:Object.freeze({ wallpaper:images.wallpaper, stickers:Object.freeze([...images.stickers]) })
+      images:Object.freeze({
+        wallpaper:images.wallpaper,
+        stickers:Object.freeze([...images.stickers]),
+        titleSticker:images.titleSticker,
+        hidden:Object.freeze({ stickers:Object.freeze([...hidden.stickers]), title:hidden.title })
+      })
     });
     for (const listener of listeners) listener();
   }
@@ -170,7 +184,8 @@ export function createController(theme, storage, options = {}) {
       if (disposed) return;
       images = {
         wallpaper: stored?.wallpaper ?? null,
-        stickers: Array.from({ length:STICKER_SLOTS }, (_, index) => stored?.['sticker:' + index] ?? null)
+        stickers: Array.from({ length:STICKER_SLOTS }, (_, index) => stored?.['sticker:' + index] ?? null),
+        titleSticker: stored?.['title-sticker'] ?? null
       };
       imageState = 'ready';
     } catch { imageState = 'unavailable'; }
@@ -187,9 +202,9 @@ export function createController(theme, storage, options = {}) {
     syncTheme: publish,
     syncStorage() {
       if (disposed) return;
-      enabled = true; wallpaper = true; stickers = true; panelBlur = DEFAULT_PANEL_BLUR; advancedBlur = DEFAULT_ADVANCED_BLUR; readOnly = false; storageState = 'saved';
+      enabled = true; wallpaper = true; stickers = true; panelBlur = DEFAULT_PANEL_BLUR; advancedBlur = DEFAULT_ADVANCED_BLUR; batterySave = DEFAULT_BATTERY_SAVE; readOnly = false; storageState = 'saved';
       colors = EMPTY_COLORS(); title = ''; description = ''; greeting = '';
-      modeNames = EMPTY_MODE_NAMES(); stickerNames = EMPTY_STICKER_NAMES();
+      modeNames = EMPTY_MODE_NAMES(); stickerNames = EMPTY_STICKER_NAMES(); hidden = EMPTY_HIDDEN();
       notice = '';
       read(); reconcile(); loadImages();
     },
@@ -215,14 +230,26 @@ export function createController(theme, storage, options = {}) {
       if (disposed) return;
       if (typeof value !== 'boolean') throw new Error('Invalid message blur');
       panelBlur = value;
+      // The wide halo only exists on top of the Gaussian material, so switching
+      // that off clears it instead of storing an "on" that would snap back later.
+      if (!value) advancedBlur = false;
       persist(); reconcile();
     },
-    /** Turn the wide blur halo around the input card on or off. Same gate as the
-     * panel blur: it blurs the wallpaper, so it needs the wallpaper layer. */
+    /** Turn the wide blur halo around the message panels on or off. Same gate as
+     * the panel blur: it blurs the wallpaper through that material, so it needs
+     * the wallpaper layer and the Gaussian switch. */
     setAdvancedBlur(value) {
       if (disposed) return;
       if (typeof value !== 'boolean') throw new Error('Invalid advanced blur');
-      advancedBlur = value;
+      advancedBlur = value && panelBlur;
+      persist(); reconcile();
+    },
+    /** Turn the automatic battery look on or off. Persisted with the other
+     * toggles; when off an unplugged session keeps the frost like a charging one. */
+    setBatterySave(value) {
+      if (disposed) return;
+      if (typeof value !== 'boolean') throw new Error('Invalid battery save');
+      batterySave = value;
       persist(); reconcile();
     },
     /** Set or clear one palette entry. An empty value removes the override.
@@ -270,6 +297,23 @@ export function createController(theme, storage, options = {}) {
       stickerNames = next;
       persistCustom(); publish();
     },
+    /** Delete one sticker slot from the page without forgetting its upload: the
+     * slot keeps its artwork in the store, so "restore" brings the same picture
+     * back. Missing/empty stickers are fine — the UI has nothing to draw. */
+    setStickerHidden(index, value) {
+      if (disposed) return;
+      if (!Number.isInteger(index) || index < 0 || index >= STICKER_SLOTS) throw new Error('Unknown sticker slot');
+      const slots = [...hidden.stickers];
+      slots[index] = Boolean(value);
+      hidden = { ...hidden, stickers: slots };
+      persistCustom(); publish();
+    },
+    /** Delete or restore the mark shown before the theme title. */
+    setTitleHidden(value) {
+      if (disposed) return;
+      hidden = { ...hidden, title: Boolean(value) };
+      persistCustom(); publish();
+    },
     /** Store or clear one image slot. A null blob restores the shipped artwork. */
     async setImage(kind, index, blob) {
       if (disposed) return false;
@@ -283,6 +327,7 @@ export function createController(theme, storage, options = {}) {
       } catch { if (!disposed) { notice = 'imageFailed'; publish(); } return false; }
       if (disposed) return false;
       if (kind === 'wallpaper') images = { ...images, wallpaper: next };
+      else if (kind === 'title') images = { ...images, titleSticker: next };
       else { const slots = [...images.stickers]; slots[index] = next; images = { ...images, stickers: slots }; }
       notice = '';
       publish();
@@ -318,6 +363,7 @@ export function createController(theme, storage, options = {}) {
       title = config.title; description = config.description; greeting = config.greeting;
       modeNames = { ...config.modeNames };
       stickerNames = [...config.stickerNames];
+      hidden = config.hidden ? { stickers: [...config.hidden.stickers], title: config.hidden.title } : EMPTY_HIDDEN();
       palette = resolvePalettes(colors);
       persistCustom();
       // Images are only adopted once they are durably stored; otherwise the
@@ -331,9 +377,11 @@ export function createController(theme, storage, options = {}) {
             if (blob) await imageStore.write('sticker:' + index, blob);
           }
           if (imageBlobs?.wallpaper) await imageStore.write('wallpaper', imageBlobs.wallpaper);
+          if (imageBlobs?.titleSticker) await imageStore.write('title-sticker', imageBlobs.titleSticker);
           images = {
             wallpaper: imageBlobs?.wallpaper ?? null,
-            stickers: Array.from({ length:STICKER_SLOTS }, (_, index) => imageBlobs?.stickers?.[index] ?? null)
+            stickers: Array.from({ length:STICKER_SLOTS }, (_, index) => imageBlobs?.stickers?.[index] ?? null),
+            titleSticker: imageBlobs?.titleSticker ?? null
           };
           imageState = 'ready';
           ok = true;
@@ -365,7 +413,7 @@ export function createController(theme, storage, options = {}) {
       if (disposed) return;
       colors = EMPTY_COLORS();
       title = ''; description = ''; greeting = '';
-      modeNames = EMPTY_MODE_NAMES(); stickerNames = EMPTY_STICKER_NAMES();
+      modeNames = EMPTY_MODE_NAMES(); stickerNames = EMPTY_STICKER_NAMES(); hidden = EMPTY_HIDDEN();
       palette = resolvePalettes(colors);
       persistCustom();
       let ok = true;

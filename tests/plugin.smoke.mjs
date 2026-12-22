@@ -46,7 +46,7 @@ function findAll(selector, scope, nodes = []) {
   if (selector.includes(HEAD_SELECTOR) || selector.includes('_titleGroup')) return nodes;
   const has = selector.match(/:has\(([^)]*)\)/);
   const own = has ? selector.slice(0, has.index) : selector;
-  const attributes = own.trim().startsWith('[') ? Array.from(own.matchAll(/\[([\w-]+)\]/g)).map(match => match[1]) : [];
+  const attributes = own.trim().startsWith('[') ? Array.from(own.matchAll(/\[([\w-]+)(?:=[^\]]*)?\]/g)).map(match => match[1]) : [];
   const patterns = attributes.length ? [] : classSelectors(own);
   if (patterns.length === 0 && attributes.length === 0) return [];
   const found = [];
@@ -130,7 +130,7 @@ function makeDom() {
   // renderer's CSS-module prefix. Without it the discovery finds nothing, which
   // is why the marker step also accepts the known role classes directly.
   const hostStyle = makeElement('style');
-  hostStyle.textContent = '.v5IAXa_body .md-table-wide{width:100%;overflow-x:auto}';
+  hostStyle.textContent = '.hWmORq_body>:where(:not(.hWmORq_reasoning)) .md-table-wide{padding-bottom:0;overflow-x:auto}';
   head.appendChild(hostStyle);
   // The theme's page effects look for the composer card and, under it, the
   // "tokens / cache hit" stats dock; this tree has neither, which is the
@@ -150,14 +150,29 @@ function makeDom() {
 }
 
 function makeSandbox(dom) {
+  // The battery the theme reads: charging by default, flipped by the tests.
+  const batteryState = { charging: true };
   const sandbox = {
     console,
     Blob, URL, atob, btoa, Uint8Array, Uint8ClampedArray, Object, JSON, Math, Date, Array, Promise, Error, RegExp, String, Number, Boolean, Symbol, Map, Set, WeakMap, TypeError, isNaN, parseInt, parseFloat, setTimeout, clearTimeout,
     document: dom.document,
     MutationObserver: class { observe() {} disconnect() {} takeRecords() { return []; } },
-    IntersectionObserver: class { observe() {} unobserve() {} disconnect() {} },
+    IntersectionObserver: class {
+      constructor(callback) { this.callback = callback; }
+      // The real observer reports asynchronously; reporting at observe() time is
+      // enough to prove the marker wiring, and keeps the test synchronous.
+      observe(target) { this.callback?.([{ target, isIntersecting: true }]); }
+      unobserve() {}
+      disconnect() {}
+    },
     ResizeObserver: class { observe() {} unobserve() {} disconnect() {} },
     matchMedia: () => ({ matches: false, addEventListener() {}, removeEventListener() {} }),
+    navigator: {
+      getBattery: async () => ({
+        get charging() { return batteryState.charging; },
+        addEventListener() {}, removeEventListener() {}
+      })
+    },
     // Page effects measure the composer and the viewport; with no composer in
     // the fake tree they fall through to the viewport width.
     innerWidth: 1280, innerHeight: 800,
@@ -177,6 +192,7 @@ function makeSandbox(dom) {
   };
   sandbox.window = sandbox;
   sandbox.globalThis = sandbox;
+  sandbox.batteryState = batteryState;
   const listeners = { resize: [], blur: [] };
   sandbox.addEventListener = (type, fn) => { (listeners[type] ??= []).push(fn); };
   sandbox.removeEventListener = () => {};
@@ -331,6 +347,10 @@ test('applying the plugin installs tokens, artwork, hero copy and the settings s
   const tokens = record.overrides[0].tokens;
   assert.deepEqual({ ...tokens['--dsw-alias-brand-primary'] }, { light:'#227C89', dark:'#8EDDD5' });
   assert.deepEqual({ ...tokens['--dsw-alias-bg-base'] }, { light:'transparent', dark:'transparent' });
+  // New host MenuSurface reads --dsw-menu-surface-fill; it must be pinned to
+  // the same opaque elevated fill so pickers never fall back to host translucency.
+  assert.deepEqual({ ...tokens['--dsw-menu-surface-fill'] }, { ...tokens['--dsw-alias-bg-layer-3'] });
+  assert.deepEqual({ ...tokens['--dsw-menu-backdrop-filter'] }, { light:'none', dark:'none' });
   assert.deepEqual({ ...tokens['--dct-support2'] }, { light:'#CFB47E', dark:'#D6BF90' });
   // The pre-rename auxiliary variables stay defined for older stylesheets.
   assert.deepEqual({ ...tokens['--dct-gold'] }, { light:'#CFB47E', dark:'#D6BF90' });
@@ -344,7 +364,10 @@ test('applying the plugin installs tokens, artwork, hero copy and the settings s
   assert.match(art.textContent, /body\[data-dct-art="light"\]/);
   assert.match(art.textContent, /--dct-scene:linear-gradient/);
   assert.ok(!art.textContent.includes('data:image/webp'), 'art CSS must carry blob URLs, not base64 payloads');
-  assert.equal((art.textContent.match(/blob:/g) ?? []).length >= 7, true, 'expected one blob URL per sticker plus the wallpaper');
+  // Wallpaper (scene + frame) plus the four stickers this stylesheet still
+  // paints. The thumbs-up/down stickers are drawn by the body-level preview
+  // layer, so their blob URLs no longer appear here.
+  assert.equal((art.textContent.match(/blob:/g) ?? []).length >= 6, true, 'expected blob URLs for the wallpaper and the CSS-drawn stickers');
 
   // The input card keeps a near-opaque tint and no backdrop filter at all: a
   // filtered card re-composites the whole composer on every hover repaint, which
@@ -372,17 +395,43 @@ test('applying the plugin installs tokens, artwork, hero copy and the settings s
   assert.match(art.textContent, /data-dct-material\] :is\(\.v5IAXa_root/, 'the panel blur rules should ship');
   assert.ok(art.textContent.includes('::before{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;z-index:-1;backdrop-filter:blur(3px)'), 'the panel material blur should ride on ::before, under the text');
   assert.ok(art.textContent.includes('z-index:0;box-sizing:border-box'), 'the panel must be a plain stacking context so the pseudos can sit under the text');
-  assert.match(art.textContent, /data-dct-advblur\] :is\(\.v5IAXa_root/, 'the advanced blur ring should ship');
+  assert.ok(art.textContent.includes('[class$="_userRow"] [class$="_bubble"]:not([role="tooltip"])'), 'the user bubble selector must exclude portalled tooltips so their fixed positioning and flex layout stay intact');
+  assert.ok(art.textContent.includes('[class*="_userRow "] [class*="_bubble "]:not([role="tooltip"])'), 'the spaced-class user bubble branch must exclude tooltips too');
+  assert.match(art.textContent, /data-dct-advblur\]\[data-dct-material\] :is\(\.v5IAXa_root/, 'the advanced blur ring should ship, gated on the Gaussian material');
   assert.ok(art.textContent.includes('inset:-2px;box-sizing:border-box;padding:2px'), 'the ring should be 2px thick');
   assert.ok(art.textContent.includes('pointer-events:none;z-index:-1;backdrop-filter:blur(10px)'), 'the ring must paint under the text and blur wider than the panel material');
   assert.ok(art.textContent.includes('> [class*="_portal_"]{background:var(--dsw-alias-bg-layer-3)'), 'portalled popovers (the plus menu) should sit on the elevated fill');
   assert.ok(art.textContent.includes('> [class*="_portal_"]:has([class*="_optionLabel"]){background:var(--dsw-alias-bg-layer-2)'), 'the permission picker popup should narrow to the raised fill');
   assert.ok(art.textContent.includes('body[data-dct-theme] [class*="_menu"]{background:var(--dsw-alias-bg-layer-2)'), 'the model picker menu (its own portal, no _portal_ wrapper) must be solid too');
+  assert.ok(art.textContent.includes('body[data-dct-theme] [data-menu-material]{background:var(--dsw-alias-bg-layer-3)'), '0.3 MenuSurface menus (hash-first classes) must sit on the elevated fill');
+  assert.ok(art.textContent.includes('body[data-dct-theme] [data-menu-material]:has([class*="_optionLabel"]){background:var(--dsw-alias-bg-layer-2)'), 'the 0.3 permission picker surface should narrow to the raised fill');
+  assert.ok(art.textContent.includes('body[data-dct-theme] [data-menu-material]:has([class*="_optionLabel"]) > [aria-hidden="true"]{background:var(--dsw-alias-bg-layer-2)'), 'the permission picker material layer must also use the raised fill');
+  const openPanel = '[data-sidebar-right-panel="fullscreen"][data-sidebar-right-open]:not([aria-hidden="true"])';
+  assert.ok(art.textContent.includes(openPanel), 'fullscreen styling must key off the live open panel marker present during the slide-in animation');
+  assert.ok(!art.textContent.includes('[data-rightbar-fullscreen]'), 'fullscreen styling must not wait for the frame marker the host sets only after the enter animation');
+  assert.ok(art.textContent.includes(`${openPanel}) > :is(`) && art.textContent.includes('{visibility:hidden}'), 'fullscreen must hide the sidebar and centre column as soon as the panel opens');
+  assert.ok(art.textContent.includes(`${openPanel}) `) && art.textContent.includes('{z-index:1000;background:transparent;backdrop-filter:none;-webkit-backdrop-filter:none}'), 'the fullscreen right column must escape its art-mode stacking context above the app frame');
+  assert.ok(art.textContent.includes(`${openPanel}) `) && art.textContent.includes('[data-sidebar-right-panel="fullscreen"]{background:var(--dct-glass);backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);z-index:40}'), 'the open fullscreen right panel must frost the wallpaper with a translucent blur from the first frame');
+  assert.ok(art.textContent.includes('[data-sidebar-right-panel="fullscreen"] [data-dockkit-host="dock"]{background:transparent}'), 'the docked fullscreen tab cell must stay transparent so the frosted wallpaper remains visible');
   assert.ok(!art.textContent.includes('background-color:var(--dsw-alias-interactive-bg-hover)'), 'the picker triggers must be left alone');
   assert.ok(!art.textContent.includes('--dct-edge-filter'), 'the liquid glass rim must be gone');
   assert.ok(!art.textContent.includes('corner-shape:superellipse'), 'the liquid glass silhouette must be gone');
   assert.equal(dom.body.getAttribute('data-dct-material'), 'gaussian', 'the blur is on by default');
   assert.equal(dom.body.getAttribute('data-dct-advblur'), '', 'the advanced blur ring is on by default');
+  // The OS "reduce transparency" preference is honoured again (no plugin switch
+  // in between): the solid fallbacks for panels, thinking box, sidebar glass and
+  // the wide ring ship inside that media query.
+  assert.ok(art.textContent.includes('@media(prefers-reduced-transparency:reduce)'), 'the reduced-transparency fallback should ship');
+  assert.ok(art.textContent.includes('@media(forced-colors:active)') || art.textContent.includes(',(forced-colors:active)'), 'forced colours keep their own ring fallback');
+  // Unplugged sessions reuse the same reduced look, driven by the battery marker.
+  assert.ok(art.textContent.includes('body[data-dct-battery][data-dct-material]'), 'the battery fallback mirrors the reduced-transparency panels');
+  assert.ok(art.textContent.includes('data-dct-battery][data-dct-advblur]'), 'the wide ring is dropped on battery too');
+  assert.ok(art.textContent.includes('body[data-dct-battery][data-dct-art]'), 'the sidebar glass goes solid on battery');
+  // The thinking-box frost is the expensive layer: only rows marked in view by
+  // the IntersectionObserver may carry it, everyone else keeps the solid fill.
+  assert.ok(art.textContent.includes('[data-dct-frost]::before{inset:-20px'), 'visible rows should switch the frost on');
+  assert.match(art.textContent, /\[data-variant="think"\]::before\{content:"";position:absolute;inset:0[^}]*background:rgba\(/, 'rows out of view keep a solid fill');
+  assert.ok(!/\[data-variant="think"\]::before\{[^}]*filter:blur/.test(art.textContent), 'the live blur must not sit on the unmarked fallback');
 
   // No blur band of any kind ships: every attempt was pulled back out, so
   // neither the layer, its marker nor any of its CSS may linger.
@@ -532,15 +581,14 @@ test('the chat-panel blur switch drives the body marker and restores the markers
   const plugin = spec.factory(() => React);
   const { ctx, record } = makeContext();
 
-  // A model answer: the reply renderer's root carrying the body child the
-  // discovery step looks for. The fake element tree has no host stylesheet, so
-  // the build-hash discovery finds nothing and the explicit root is what the
-  // marker step has to fall back on.
+  // A model answer under the current host CSS-module hash. Its prefix is not
+  // in the theme's legacy hardcoded list, so only the stylesheet discovery
+  // (with the :where(...) scoped rule) can mark it for the material and ring.
   const root = makeElement('div');
-  root.className = 'v5IAXa_root';
-  root.dataset.bodyPrefix = 'v5IAXa';
+  root.className = 'hWmORq_root';
+  root.dataset.bodyPrefix = 'hWmORq';
   const body = makeElement('div');
-  body.className = 'v5IAXa_body';
+  body.className = 'hWmORq_body';
   // A real answer carries markdown content.
   const paragraph = makeElement('p');
   body.appendChild(paragraph);
@@ -573,6 +621,42 @@ test('the chat-panel blur switch drives the body marker and restores the markers
   assert.equal(dom.body.getAttribute('data-dct-material'), null, 'no panel blur without the wallpaper layer');
   controller.setDecoration('wallpaper', true);
   assert.equal(dom.body.getAttribute('data-dct-material'), 'gaussian', 'the switch state comes back');
+});
+
+test('a battery session drops the surfaces to the reduced look, a plugged one does not', async () => {
+  const unplugged = loadBundle();
+  unplugged.sandbox.batteryState.charging = false;
+  const { ctx, record } = makeContext();
+  unplugged.spec.factory(() => makeReact().React).apply(ctx);
+  record.injectFactory();
+  const controller = record.slot.config.inject().controller;
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(unplugged.dom.body.getAttribute('data-dct-battery'), '', 'running on battery applies the reduced look');
+
+  controller.setBatterySave(false);
+  assert.equal(unplugged.dom.body.getAttribute('data-dct-battery'), null, 'the switch turns the battery rule off');
+  controller.setBatterySave(true);
+  assert.equal(unplugged.dom.body.getAttribute('data-dct-battery'), '', 'and back on');
+
+  const plugged = loadBundle();
+  plugged.spec.factory(() => makeReact().React).apply(makeContext().ctx);
+  await new Promise(resolve => setTimeout(resolve, 0));
+  assert.equal(plugged.dom.body.getAttribute('data-dct-battery'), null, 'a charging machine keeps the frost');
+});
+
+test('only thinking rows in view carry the frost marker', async () => {
+  const { spec, dom } = loadBundle();
+  const row = makeElement('div');
+  row.setAttribute('data-variant', 'think');
+  row.setAttribute('data-expanded', '');
+  dom.body.appendChild(row);
+  const { React } = makeReact();
+  const plugin = spec.factory(() => React);
+  const { ctx } = makeContext();
+  plugin.apply(ctx);
+  await new Promise(resolve => setTimeout(resolve, 0));
+
+  assert.equal(row.getAttribute('data-dct-frost'), '', 'a row reported as intersecting gets the frost marker');
 });
 
 test('a configuration exported by the card round-trips through the controller', async () => {

@@ -11,7 +11,7 @@ export const AI_PLUGIN_PROMPT = [
   '19 个 token 必须齐全，值一律小写 #rrggbb：',
   'base surface sidebar raised elevated text secondary tertiary muted accent accentHover accentSoft onAccent border hover code support1 support2 support3',
   '用途不能串：base=页面底/文字对比基准；surface=卡片；sidebar=侧栏；raised=抬升块；elevated=菜单/弹窗最高层（浅色最亮）；text/secondary/tertiary/muted=正文→弱提示（muted 仍要 3:1）；accent=主按钮/选中/链接；accentHover=悬停；accentSoft=标签/选中行浅底（不是按钮）；onAccent=accent 上的字；border=分隔线；hover=行悬停底；code=代码块背景（浅色近白、深色深于 base，别填反）；support1..3=饰物点/标签/小图标（不是正文）。',
-  '硬要求：accent 对 base ≥3，onAccent 对 accent ≥4.5，text 对 base ≥4.5，muted 对 base ≥3；support 与 accent 色相差 ≥45°、三个彼此 ≥25°、各自对 base ≥3；浅色 base 近白，深色 base 是有色相的夜；浅色 surface→elevated 递增；暖色保持柔和，冷色可以高饱和。'
+  '硬要求：accent 对 base ≥3，onAccent 对 accent ≥4.5，text 对 base ≥4.5，muted 对 base ≥3；support 与 accent 色相差 ≥45°、三个彼此 ≥25°（辅助色是点缀，不必和页面底比对比度）；浅色 base 近白，深色 base 是有色相的夜；浅色 surface→elevated 递增；暖色保持柔和，冷色可以高饱和。'
 ].join('\n');
 
 /** Longer prompt for other assistants (Doubao, Qwen, ...). Downloaded as a
@@ -25,7 +25,7 @@ export const AI_EXTERNAL_PROMPT = [
   '1. 先判断第一印象色：角色最醒目的两三个颜色之一，通常不是画面里面积最大的颜色。它就是主题色 accent。',
   '2. 由 accent 派生中性色：浅色 base 提到近白，深色 base 压成带色相的夜；text 是同色相压到最深。',
   '3. accent 要压到白字（onAccent）能过 4.5:1，不要靠调灰字。暖色保持柔和，冷色可以高饱和。',
-  '4. support1..3 取饰物色：缎带、金属扣、宝石、发饰、武器光效。三个不同色系，与 accent 相差 ≥45°，彼此 ≥25°，各自对 base ≥3。',
+  '4. support1..3 取饰物色：缎带、金属扣、宝石、发饰、武器光效。三个不同色系，与 accent 相差 ≥45°，彼此 ≥25°。',
   '',
   '## 输出',
   '只输出一个 JSON，不要解释，不要 Markdown 代码围栏。形状：',
@@ -38,15 +38,65 @@ export const AI_EXTERNAL_PROMPT = [
   '',
   '## 硬要求',
   '- accent 对 base ≥3，onAccent 对 accent ≥4.5，text 对 base ≥4.5，muted 对 base ≥3。',
-  '- support 与 accent 色相差 ≥45°，三个 support 彼此 ≥25°，各自对 base ≥3。',
+  '- support 与 accent 色相差 ≥45°，三个 support 彼此 ≥25°。',
   '- 浅色 base 近白，深色 base 是有色相的夜；浅色 surface→elevated 要递增，不能越抬越暗。',
   '- 暖色保持柔和；冷色可以高饱和。',
   '',
   '完成后只贴 JSON，方便我直接导入。'
 ].join('\n');
 
-/** Filename for the downloaded prompt. */
-export const AI_PROMPT_FILENAME = 'dsh-theme-ai-palette-prompt.md';
+/** Brand mode, compact: no artwork needed — the user names a real livery in a
+ * dedicated field, and the dialog puts it on the prompt's first line
+ * (`实体：…`). Same 19-token contract, but it talks about paint, crests and
+ * stripes instead of ribbons and hair. */
+export const AI_BRAND_PLUGIN_PROMPT = [
+  '第一行是我的实体名。按它官方涂装的主色生成 DSH 主题的浅色/深色两套 19 项配色。',
+  '生成前必须联网搜索：先查该实体的官方涂装与官方色值（官网、官方社媒、赛季/发布会涂装图、维基百科），以查到的官方色为准；只有确实查不到时才按印象取色，不得编造具体色号。',
+  '只输出一个 JSON，不要解释，不要 Markdown 代码围栏：',
+  '{"light":{"base":"#rrggbb", ...19 项},"dark":{...}}',
+  '19 项缺一不可，一律小写 #rrggbb：',
+  'base surface sidebar raised elevated text secondary tertiary muted accent accentHover accentSoft onAccent border hover code support1 support2 support3',
+  '主色 accent 只能是这个实体最洗眼的身份色：车身主色 / 球衣主色 / 尾翼或彩绘主色 / 队标主色 / 车体色带。别把赛道灰、草皮绿、天空、铁轨当主色。',
+  '三个饰物色 support1..3 取点缀：号码牌、赞助商、徽章金、腰线、车头带、车体白。',
+  '分工：base=页面底（文字对比基准）；surface=卡片；sidebar=侧栏；raised=抬升块；elevated=最上层弹窗（浅色最亮）；text/secondary/tertiary/muted=正文到最弱提示（muted 也要 3:1）；accent=主按钮 / 选中 / 链接；accentHover=悬停；accentSoft=标签与选中行浅底；onAccent=主色上的字；border=分隔线；hover=行悬停；code=代码块（浅色近白、深色比 base 深，别填反）；support=点缀小图标，不当正文。',
+  '验收线：accent/base ≥3，onAccent/accent ≥4.5，text/base ≥4.5，muted/base ≥3；support 与 accent 色相差 ≥45°、彼此 ≥25°（辅助色是点缀，不必和页面底比对比度）；浅色 base 近白，深色 base 是带色相的夜；浅色 surface→elevated 递增；暖色克制，冷色可以浓。'
+].join('\n');
+
+/** Brand mode, long form: for Doubao / Qwen and anything else that gets a file. */
+export const AI_BRAND_EXTERNAL_PROMPT = [
+  '# 真实实体 / 涂装 → DSH 主题配色',
+  '',
+  '这次没有图片。我给一个真实存在的实体（F1 车队、足球俱乐部、航空公司彩绘、电竞战队、列车涂装），',
+  '你按它的官方涂装出 DSH 主题的浅色/深色两套配色。不用反问，直接给结果。',
+  '',
+  '## 先联网核对（重要）',
+  '生成前先联网搜索这个实体的官方涂装与官方色值：官网 / 官方社媒 / 当季涂装海报 / 维基百科条目都算依据。',
+  '以查到的官方色为准，不要凭印象编具体色号；确实查不到官方色值时，再按公认的球队色 / 品牌色取近似色。',
+  '如果我的补充要求里写了赛季、站点、主客场或版本，按那一条去查，不要用别的版本凑。',
+  '',
+  '## 三步取色',
+  '1. 定身份色：这个实体最洗眼的颜色——车身主色、球衣主色、尾翼/彩绘图案主色、队标主色、车体色带。',
+  '   不是画面平均色，也别拿赛道灰、草皮绿、天空、铁轨当主题色。它就是 accent。',
+  '2. 由它派生中性色：浅色 base 提到近白，深色 base 压成带色相的夜；text 用同色相压到最深。',
+  '3. 点缀色 support1..3：号码牌、赞助商、徽章金、腰线、车头带、车体白——三个不同色系，与 accent 差 ≥45°，彼此 ≥25°。',
+  '',
+  '## 输出',
+  '只输出一个 JSON，不要解释，不要 Markdown 代码围栏：',
+  '{"light":{"base":"#rrggbb", ...19 项},"dark":{...}}',
+  '19 项缺一不可，一律小写 #rrggbb：',
+  'base surface sidebar raised elevated text secondary tertiary muted accent accentHover accentSoft onAccent border hover code support1 support2 support3',
+  '',
+  '## 角色分工（不能串）',
+  'base=页面底、文字对比基准；surface=卡片；sidebar=侧栏；raised=抬升块；elevated=最上层弹窗（浅色必须比 surface 亮）；text/secondary/tertiary/muted=正文到最弱提示（muted 也要 3:1）；accent=主按钮/选中/链接；accentHover=悬停；accentSoft=标签与选中行浅底（不是按钮主色）；onAccent=主色上的字；border=分隔线；hover=行悬停；code=代码块（浅色近白、深色比 base 深，不能反）；support1..3=点缀小图标，不当正文。',
+  '',
+  '## 验收线',
+  '- accent/base ≥3，onAccent/accent ≥4.5，text/base ≥4.5，muted/base ≥3。',
+  '- support 与 accent 色相差 ≥45°、彼此 ≥25°。',
+  '- 浅色 base 近白；深色 base 是带色相的夜；浅色 surface→elevated 递增。',
+  '- 暖色克制；冷色可以浓。',
+  '',
+  '完成后只贴 JSON，方便我直接导入。'
+].join('\n');
 
 /** Find balanced top-level JSON objects in arbitrary model prose. */
 function balancedObjects(text) {

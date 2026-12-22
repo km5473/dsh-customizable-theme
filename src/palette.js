@@ -47,6 +47,57 @@ export function normalizeColor(value) {
   return isColor(value) ? value.trim().toLowerCase() : null;
 }
 
+/** WCAG relative luminance of a `#rrggbb` colour.
+ * @param color - six-digit hex colour.
+ * @returns luminance in 0..1.
+ */
+export function luminanceOf(color) {
+  const [r, g, b] = [1, 3, 5]
+    .map(index => parseInt(color.slice(index, index + 2), 16) / 255)
+    .map(value => (value <= 0.03928 ? value / 12.92 : ((value + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
+}
+
+/** WCAG contrast ratio between two `#rrggbb` colours, or null when either
+ * value is not a usable colour.
+ * @param a - first colour.
+ * @param b - second colour.
+ * @returns the ratio (1..21), or null.
+ */
+export function contrastRatio(a, b) {
+  if (!isColor(a) || !isColor(b)) return null;
+  const x = luminanceOf(a), y = luminanceOf(b);
+  return (Math.max(x, y) + 0.05) / (Math.min(x, y) + 0.05);
+}
+
+/** The readable-text pairs the theme promises, with their minimum ratios. The
+ * order matches how the card reports them: strongest text first. The three
+ * auxiliary colours are decorations only — they are deliberately not checked
+ * against the canvas, since an ornament may sit on a pill or a card instead. */
+export const CONTRAST_PAIRS = Object.freeze([
+  ['text', 'base', 4.5],
+  ['secondary', 'base', 4.5],
+  ['tertiary', 'base', 4],
+  ['muted', 'base', 3],
+  ['accent', 'base', 3],
+  ['onAccent', 'accent', 4.5],
+  ['border', 'base', 1.15]
+]);
+
+/** Which promised pairs a palette breaks. Empty means everything is readable.
+ * @param palette - one mode's 19-token map.
+ * @returns `[{ a, b, ratio, min }]`, one entry per failing pair.
+ */
+export function paletteWarnings(palette) {
+  const out = [];
+  if (!palette || typeof palette !== 'object') return out;
+  for (const [a, b, min] of CONTRAST_PAIRS) {
+    const ratio = contrastRatio(palette[a], palette[b]);
+    if (ratio !== null && ratio + 1e-9 < min) out.push({ a, b, ratio, min });
+  }
+  return out;
+}
+
 // Alias-token dictionary for one palette. Content cards keep opaque colors; only
 // the page canvas reveals the wallpaper, which ART_OVERRIDES relaxes.
 function tokenMap(p) {
@@ -83,6 +134,10 @@ function tokenMap(p) {
   t['--dsw-specific-input-major'] = p.surface;
   t['--dsw-specific-bubble'] = p.raised;
   t['--dsw-specific-menu'] = p.elevated;
+  // The kit's shared MenuSurface paints its material layer from this token
+  // (the host default is translucent and relies on backdrop blur). Pin it to
+  // the opaque elevated fill and drop the blur, matching --dsw-specific-menu.
+  t['--dsw-menu-surface-fill'] = p.elevated;
   t['--dsw-menu-backdrop-filter'] = 'none';
   return t;
 }

@@ -22,7 +22,7 @@
  * shipped builds; discovery through the host stylesheet plus the
  * `data-dct-assistant` marker keeps working when those hashes change.
  */
-const PANELS = ':is(.v5IAXa_root,.kshsua_root,[data-dct-assistant],[class$="_userRow"] [class$="_bubble"],[class*="_userRow "] [class*="_bubble "])';
+const PANELS = ':is(.v5IAXa_root,.kshsua_root,[data-dct-assistant],[class$="_userRow"] [class$="_bubble"]:not([role="tooltip"]),[class*="_userRow "] [class*="_bubble "]:not([role="tooltip"]))';
 
 /** The work-steps dropdown renders every step as a whole assistant message of
  * its own, so each one carries its own markdown root. Decorating those roots
@@ -55,19 +55,52 @@ body[data-dct-material][data-dct-art="light"] ${DECORATED}{background:rgba(250,2
    padding left no content box at all and the single line spilled out of its own
    border. Collapsed rows therefore size to their one line again: height auto,
    and size containment dropped (layout containment stays). */
-body[data-dct-theme] ${THINK}{position:relative;z-index:0;box-sizing:border-box;max-width:100%;min-width:0;padding:6px 12px;border:1px solid rgba(186,228,233,.34);border-radius:24px;background:rgba(21,40,59,.14)}
-body[data-dct-theme] ${THINK}:not([data-expanded]){height:auto;contain:layout}
-body[data-dct-theme][data-dct-art="light"] ${THINK}{background:rgba(250,248,242,.20);border-color:rgba(54,103,117,.34)}
+body[data-dct-theme] ${THINK}{position:relative;z-index:0;box-sizing:border-box;max-width:100%;min-width:0;padding:6px 12px;border:1px solid rgba(186,228,233,.48);border-radius:24px;background:rgba(21,40,59,.14)}
+/* Collapsed rows keep a fixed box again, but one tall enough for the frame's
+   padding: the host pins the row to 24px under size containment, so adding the
+   12px vertical padding (plus the 1px borders) without raising the height either
+   clipped the line or, with height:auto, changed the row's height on every
+   streamed token and made the work-steps list jump. Fixing it at 38px keeps the
+   restored height and never moves. */
+/* Collapsed rows keep a fixed box, but one tall enough for the frame's padding:
+   the host pins the row to 24px + font delta under size containment, so the
+   frame has to grow with that same delta — a hard 38px would steal the content
+   box (the line gets clipped) whenever the reader's content font is larger than
+   default. The height stays a constant expression of the delta, so streaming
+   tokens can never change it. */
+body[data-dct-theme] ${THINK}:not([data-expanded]){height:calc(38px + var(--dsh-content-font-delta, 0px));contain:size layout;overflow:hidden}
+body[data-dct-theme][data-dct-art="light"] ${THINK}{background:rgba(250,248,242,.20);border-color:rgba(54,103,117,.42)}
 /* A frost that does not depend on backdrop sampling: the wallpaper is painted a
    second time inside the box, blurred and clipped to its rounded edge, so the box
    reads as frosted glass even where backdrop-filter finds no backdrop to sample —
    inside a scrolling dropdown, or in a transcript reopened from history. The
-   border is redrawn above that layer so the frost cannot cover it. */
+   border is redrawn above that layer so the frost cannot cover it.
+   The frost is also the most expensive layer in the sheet: a viewport-fixed
+   wallpaper copy plus a live blur re-renders on every scroll frame, and a long
+   transcript holds dozens of rows. It is therefore painted only for rows the
+   reader can actually see — installThinkFrostCulling sets data-dct-frost from an
+   IntersectionObserver — while every other row keeps a solid fill of the same
+   shape and radius. */
 body[data-dct-theme][data-dct-art] ${THINK}{overflow:hidden;background-color:transparent;border-color:transparent}
-body[data-dct-art] ${THINK}::before{content:"";position:absolute;inset:-20px;z-index:-1;pointer-events:none;background-image:linear-gradient(rgba(21,40,59,.22),rgba(21,40,59,.22)),var(--dct-scene);background-size:cover;background-position:center;background-attachment:fixed;filter:blur(${THINK_BLUR}px) saturate(104%)}
-body[data-dct-art="light"] ${THINK}::before{background-image:linear-gradient(rgba(250,248,242,.30),rgba(250,248,242,.30)),var(--dct-scene)}
-body[data-dct-art] ${THINK}::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(186,228,233,.34)}
-body[data-dct-art="light"] ${THINK}::after{box-shadow:inset 0 0 0 1px rgba(54,103,117,.34)}
+body[data-dct-art] ${THINK}::before{content:"";position:absolute;inset:0;z-index:-1;pointer-events:none;border-radius:inherit;background:rgba(21,40,59,.22)}
+body[data-dct-art="light"] ${THINK}::before{background:rgba(250,248,242,.28)}
+/* The frost paints the wallpaper itself a second time inside the box, with a
+   live blur and the same viewport-fixed geometry as the page background, so the
+   pattern lines up with the wallpaper behind the box. It is only painted for the
+   rows the reader can actually see — installThinkFrostCulling sets
+   data-dct-frost from an IntersectionObserver — while every other row keeps a
+   solid fill of the same shape and radius. */
+body[data-dct-art] ${THINK}[data-dct-frost]::before{inset:-20px;background-image:linear-gradient(rgba(21,40,59,.22),rgba(21,40,59,.22)),var(--dct-scene);background-size:cover;background-position:center;background-attachment:fixed;filter:blur(${THINK_BLUR}px) saturate(104%)}
+body[data-dct-art="light"] ${THINK}[data-dct-frost]::before{background-image:linear-gradient(rgba(250,248,242,.30),rgba(250,248,242,.30)),var(--dct-scene)}
+body[data-dct-art] ${THINK}::after{content:"";position:absolute;inset:0;border-radius:inherit;pointer-events:none;box-shadow:inset 0 0 0 1px rgba(186,228,233,.48)}
+body[data-dct-art="light"] ${THINK}::after{box-shadow:inset 0 0 0 1px rgba(54,103,117,.42)}
+/* Transparency off (the Gaussian switch, or the wallpaper being off) must leave
+   the thinking box solid as well: the wallpaper frost only exists as part of the
+   Gaussian material, so the frame falls back to the opaque raised colour. */
+body[data-dct-theme]:not([data-dct-material]) ${THINK}{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
+body[data-dct-theme]:not([data-dct-material])[data-dct-art] ${THINK}{background-color:var(--dsw-alias-bg-layer-2)}
+body[data-dct-theme]:not([data-dct-material])[data-dct-art] ${THINK}::before{content:none}
+body[data-dct-theme]:not([data-dct-material])[data-dct-art] ${THINK}::after{box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2)}
 /* The material's own blur sits on a pseudo-element rather than on the panel: an
    element with backdrop-filter becomes a backdrop root, and the advanced-blur ring
    around the panel would then sample the panel's own paint instead of the page.
@@ -78,15 +111,33 @@ body[data-dct-material] ${DECORATED}::before{content:"";position:absolute;inset:
    paint behind its text, so a pseudo-element would only add a stacking layer. */
 body[data-dct-material] ${DECORATED} pre{max-width:100%;overflow-x:auto}
 body[data-dct-theme] ${THINK} pre{max-width:100%;overflow-x:auto}
-@media(prefers-reduced-transparency:reduce){body[data-dct-material] ${DECORATED}{background:#122d40}body[data-dct-material] ${DECORATED}::before{backdrop-filter:none;-webkit-backdrop-filter:none}body[data-dct-material][data-dct-art="light"] ${DECORATED}{background:#f4faf8}body[data-dct-theme] ${THINK}{backdrop-filter:none;-webkit-backdrop-filter:none}}
-@media(max-width:700px){body[data-dct-material] ${DECORATED}{padding:14px 16px}body[data-dct-theme] ${THINK}{padding:5px 10px}}`;
+@media(prefers-reduced-transparency:reduce){body[data-dct-material] ${DECORATED}{background:#122d40}body[data-dct-material] ${DECORATED}::before{backdrop-filter:none;-webkit-backdrop-filter:none}body[data-dct-material][data-dct-art="light"] ${DECORATED}{background:#f4faf8}body[data-dct-theme] ${THINK}{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}body[data-dct-theme][data-dct-art] ${THINK}{background-color:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}body[data-dct-theme][data-dct-art] ${THINK}::before{content:none}body[data-dct-theme][data-dct-art] ${THINK}::after{box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2)}}
+/* Unplugged: the same reduced-transparency look, applied automatically while the
+   machine runs on its battery (createBatterySaver owns the marker). The
+   declarations are deliberately identical to the media block above — this is the
+   existing "reduce the blur" effect, only triggered by the charger instead of the
+   OS setting. The thinking box follows the *Gaussian switch off* look (raised
+   layer colour + border token), so every reduced state reads the same. */
+body[data-dct-battery][data-dct-material] ${DECORATED}{background:#122d40}
+body[data-dct-battery][data-dct-material] ${DECORATED}::before{backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-dct-battery][data-dct-material][data-dct-art="light"] ${DECORATED}{background:#f4faf8}
+body[data-dct-battery][data-dct-theme] ${THINK}{background:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
+body[data-dct-battery][data-dct-theme][data-dct-art] ${THINK}{background-color:var(--dsw-alias-bg-layer-2);border-color:var(--dsw-alias-border-l2)}
+body[data-dct-battery][data-dct-art] ${THINK}::before{content:none}
+body[data-dct-battery][data-dct-theme][data-dct-art] ${THINK}::after{box-shadow:inset 0 0 0 1px var(--dsw-alias-border-l2)}
+@media(max-width:700px){body[data-dct-material] ${DECORATED}{padding:14px 16px}body[data-dct-theme] ${THINK}{padding:5px 10px}body[data-dct-theme] ${THINK}:not([data-expanded]){height:calc(36px + var(--dsh-content-font-delta, 0px))}}`;
 }
 
 /** Gaussian material markers: only discovers the reply renderer, so scrolling
  * and pointer movement cost nothing at all. */
 export function installGaussianMessageMarkers() {
   const marks=new Map();let timer=0,disposed=false;
-  const scan=()=>{timer=0;if(disposed)return;const prefixes=new Set();for(const s of document.querySelectorAll('style'))for(const m of s.textContent.matchAll(/\.([\w-]+)_body\s+\.md-table-wide\s*\{/g))prefixes.add(m[1]);
+  // Host 0.3.x RC stylesheets moved from `.P_body .md-table-wide{` to a scoped
+  // descendant such as `.P_body>:where(:not(.P_reasoning)) .md-table-wide{`.
+  // Read the prefix from the same rule without assuming the intermediate
+  // selector; module hashes change between host releases, the role tokens and
+  // the `.md-table-wide` marker do not.
+  const scan=()=>{timer=0;if(disposed)return;const prefixes=new Set();for(const s of document.querySelectorAll('style'))for(const m of s.textContent.matchAll(/\.([\w-]+)_body[^{}]*?\.md-table-wide\s*\{/g))prefixes.add(m[1]);
   for(const prefix of prefixes)for(const root of document.querySelectorAll('.'+CSS.escape(prefix+'_root'))){if(![...root.children].some(x=>x.classList.contains(prefix+'_body')))continue;if(!marks.has(root))marks.set(root,root.getAttribute('data-dct-assistant'));root.setAttribute('data-dct-assistant','true')}
   for(const[root]of marks)if(!root.isConnected)marks.delete(root);
   };
@@ -102,8 +153,10 @@ export function createPanelBlurManager() {
   const body=document.body,previous=body.getAttribute('data-dct-material'),previousRing=body.getAttribute('data-dct-advblur');let on=null,ring=null,disposeEngine=null;
   return {
     sync(state){
-      // The wide halo only paints over the wallpaper, so it follows the same gate.
-      const nextRing=Boolean(state.enabled&&state.wallpaper&&state.advancedBlur);
+      // The wide halo only paints over the wallpaper, and only on top of the
+      // Gaussian material: without that layer the ring alone forced the browser
+      // to composite every panel twice and the dialog flickered.
+      const nextRing=Boolean(state.enabled&&state.wallpaper&&state.panelBlur&&state.advancedBlur);
       if(nextRing!==ring){ring=nextRing;if(nextRing)body.setAttribute('data-dct-advblur','');else body.removeAttribute('data-dct-advblur')}
       const next=Boolean(state.enabled&&state.wallpaper&&state.panelBlur);
       if(next===on)return;
@@ -115,6 +168,69 @@ export function createPanelBlurManager() {
   };
 }
 
+/** Paints the thinking-box frost only where it can actually be seen.
+ *
+ * The frost is a viewport-fixed wallpaper copy with a live blur, so the engine
+ * re-renders it on every scroll frame; a long transcript holds dozens of rows and
+ * only the ones in view are worth that work. An IntersectionObserver marks
+ * visible rows with `data-dct-frost` (the stylesheet keeps every other row on the
+ * solid fill) and the generous root margin warms a row just before it scrolls in,
+ * so the frost does not pop while reading. */
+export function installThinkFrostCulling() {
+  const rows=new Set();let timer=0,disposed=false;
+  // Without an observer the frost stays on everywhere: the material must not
+  // silently disappear on an old engine.
+  if(typeof IntersectionObserver!=='function')return()=>{};
+  const observer=new IntersectionObserver(entries=>{for(const entry of entries)entry.target.toggleAttribute('data-dct-frost',entry.isIntersecting)},{rootMargin:'400px 0px'});
+  const scan=()=>{timer=0;if(disposed)return;
+    // Rows are re-rendered as the answer streams: drop the detached ones so the
+    // watched set cannot grow without bound.
+    for(const row of rows)if(!row.isConnected){rows.delete(row);observer.unobserve(row)}
+    for(const row of document.querySelectorAll('[data-variant="think"]')){if(rows.has(row))continue;rows.add(row);observer.observe(row)}};
+  const mutations=new MutationObserver(()=>{if(!timer)timer=setTimeout(scan,150)});mutations.observe(document.documentElement,{childList:true,subtree:true});scan();
+  return()=>{disposed=true;clearTimeout(timer);mutations.disconnect();observer.disconnect();for(const row of rows)row.removeAttribute('data-dct-frost');rows.clear()};
+}
+
+
+/** Unplugged power saving: while the machine runs on its battery the theme drops
+ * to the same reduced look the OS "reduce transparency" preference asks for —
+ * solid panels, a solid thinking box, no wide blur ring, solid sidebar glass.
+ *
+ * The Battery Status API is the signal (Chrome / Edge / Electron on Windows and
+ * macOS); Safari has none, and there the OS preference still drives the media
+ * query above, so the Mac keeps a working fallback. The card owns whether the
+ * rule applies at all (`state.batterySave`), and the last state is cached so a
+ * `chargingchange` can repaint without waiting for the next publish. */
+export function createBatterySaver() {
+  const body=document.body,previous=body.getAttribute('data-dct-battery');
+  let battery=null,detach=()=>{},disposed=false,last=null;
+  const apply=()=>{
+    if(disposed)return;
+    const on=Boolean(battery&&battery.charging===false&&last&&last.enabled&&last.wallpaper&&last.batterySave);
+    body.toggleAttribute('data-dct-battery',on);
+  };
+  const bind=value=>{
+    if(disposed||!value)return;
+    battery=value;
+    const handler=()=>apply();
+    value.addEventListener?.('chargingchange',handler);
+    value.addEventListener?.('levelchange',handler);
+    detach=()=>{value.removeEventListener?.('chargingchange',handler);value.removeEventListener?.('levelchange',handler)};
+    apply();
+  };
+  try{
+    const nav=typeof navigator==='undefined'?null:navigator;
+    if(nav&&typeof nav.getBattery==='function')nav.getBattery().then(bind).catch(()=>{});
+  }catch{/* No battery API: the media query still covers the OS preference. */}
+  return{
+    sync(state){last=state;apply()},
+    dispose(){
+      if(disposed)return;
+      disposed=true;detach();battery=null;
+      if(previous===null)body.removeAttribute('data-dct-battery');else body.setAttribute('data-dct-battery',previous);
+    }
+  };
+}
 
 // ---------------------------------------------------------------------------
 // Page effect: the send box blur.
@@ -167,17 +283,22 @@ body[data-dct-theme] ${COMPOSER_CARD}:has([class$="_input"], [class*="_input "])
    border for it. z-index:-1 keeps it under the panel's text (the panel is a
    stacking context), and the panel carries no backdrop-filter, so the ring really
    samples the page behind the panel. */
-body[data-dct-advblur] ${DECORATED}::after{content:"";position:absolute;inset:-${ADVANCED_RING}px;box-sizing:border-box;padding:${ADVANCED_RING}px;border-radius:inherit;pointer-events:none;z-index:-1;backdrop-filter:blur(${ADVANCED_BLUR}px) saturate(104%);-webkit-backdrop-filter:blur(${ADVANCED_BLUR}px) saturate(104%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
+body[data-dct-advblur][data-dct-material] ${DECORATED}::after{content:"";position:absolute;inset:-${ADVANCED_RING}px;box-sizing:border-box;padding:${ADVANCED_RING}px;border-radius:inherit;pointer-events:none;z-index:-1;backdrop-filter:blur(${ADVANCED_BLUR}px) saturate(104%);-webkit-backdrop-filter:blur(${ADVANCED_BLUR}px) saturate(104%);-webkit-mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);-webkit-mask-composite:xor;mask:linear-gradient(#fff 0 0) content-box,linear-gradient(#fff 0 0);mask-composite:exclude}
 /* The work-steps dropdown body only needs the horizontal overflow gone, but not
    through a clipping scroll container: a backdrop-filter inside one only ever
    samples the scroller's own contents, which is why the thinking boxes lost
    their frost while the dropdown was open. The rows are kept inside the body's
-   width instead, so nothing overflows in the first place. */
+   width instead, so nothing overflows in the first place.
+   Scroll anchoring is left at the browser default on purpose: with it disabled a
+   row that grows above the reader's position drags everything below it along,
+   which is exactly the jump the thinking boxes showed while streaming. */
 body[data-dct-theme] [data-step-process-content]{min-width:0;max-width:100%;box-sizing:border-box}
 body[data-dct-theme] [data-step-process-content]>*{min-width:0;max-width:100%}
 @media(prefers-reduced-transparency:reduce),(forced-colors:active){
-body[data-dct-advblur] ${DECORATED}::after{content:none}
+body[data-dct-advblur][data-dct-material] ${DECORATED}::after{content:none}
 }
+/* Same look, triggered by the charger instead of the OS setting. */
+body[data-dct-battery][data-dct-advblur][data-dct-material] ${DECORATED}::after{content:none}
 /* The permission and model pickers open in a portalled list surface (a direct
    child of body carrying the _portal_ / _list_ roles). The theme left it
    translucent, so the wallpaper showed through the list; paint it with the opaque
@@ -213,6 +334,15 @@ body[data-dct-theme] [class*="menuAnchor"]{background:transparent!important;back
    get. The shell's stylesheet has exactly one _material_ class and no installed
    plugin renders one, so the role token cannot hit anything else. */
 body[data-dct-theme] [class*="_material_"]{background:var(--dsw-alias-bg-layer-3);background-image:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+/* Host 0.3 emits hash-first CSS-module classes (_62tZbq_material), which the
+   underscore-led role tokens above no longer reach. MenuSurface carries the
+   semantic data-menu-material attribute instead; its material layer already
+   reads --dsw-menu-surface-fill, which the theme pins to the opaque elevated
+   fill. Keep the surface itself solid too, and narrow the permission picker
+   (option labels) plus its material layer to the raised fill. */
+body[data-dct-theme] [data-menu-material]{background:var(--dsw-alias-bg-layer-3);background-image:none;backdrop-filter:none;-webkit-backdrop-filter:none}
+body[data-dct-theme] [data-menu-material]:has([class*="_optionLabel"]){background:var(--dsw-alias-bg-layer-2)}
+body[data-dct-theme] [data-menu-material]:has([class*="_optionLabel"]) > [aria-hidden="true"]{background:var(--dsw-alias-bg-layer-2);background-image:none;backdrop-filter:none;-webkit-backdrop-filter:none}
 /* Wide markdown tables: the host deliberately lets a 4+-column table break out
    of the message column all the way to the chat area (AssistantMarkdown widens
    it with container-query maths: spare = (100cqw - chat content width) / 2).
